@@ -1,14 +1,16 @@
 # pmskill
 
-**ZTOCC（中通冷链）产品经理与研发的 AI 搭档。**
+**ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 2 个 agent + 1 个技能，装好后直接说：
 
-- `cher`：只读代码审查，交一份能直接贴进 PR 的分级缺陷报告。
-- `uier`：点名才启动的界面实测：在真实浏览器里量布局、走交互，并对照 ZTOCC 规范判断是否符合。
-- `ztocc-design`：安装 `uier` 时生成的 ZTOCC 设计速查。官网、鲸天、客户门户、小程序各用各的规范。
+| 我想… | 直接说 | 谁来做 | 类型 | 拿到什么 | 改代码？ |
+|---|---|---|---|---|---|
+| 设计新页面 | `用 ztocc-design 设计……` | `ztocc-design` | **Skill** | 页面结构、组件、token | 不会 |
+| 审一次改动 | `用 cher 审……` | `CSer` | **Agent** | 分级缺陷报告、规格缺口、影响面 | 不会 |
+| 验收一个页面 | `用 uier 校验……` | `UIer` | **Agent** | ZTOCC 规范符合性 + 实测证据 | 不会 |
 
-当前版本：`cher 1.0.4` · `uier 1.0.3`
+> `CSer`、`UIer` 是面板显示名；调用时仍写 `cher`、`uier`。`ztocc-design` 是技能，由主 agent 读取，不能单独“点名启动”。`UIer` 不点名不启动。
 
-> `cher 1.0.4` 新增 C6「重量字段不得用 int」；`uier 1.0.3` 接入小程序独立 token 和非 ZTOCC 项目口径。
+当前版本：`cher 1.0.5` · `uier 1.0.4`
 
 ---
 
@@ -18,23 +20,16 @@
 
 ### 1. 设计页面
 
-说清楚「哪个产品端、哪个页面、什么状态、新建还是改存量」：
+不用先报产品端。说明页面、状态、新建还是改存量即可；它会读项目文件、依赖、路由和页面结构，自动判断属于哪种风格：
 
-```text
-用 ztocc-design 设计鲸天扫描查询页的空状态
-用 ztocc-design 给客户门户订单查询加一个空状态
-用 ztocc-design 改小程序下单页的按钮，保留现有布局
-```
+| 自动判断 | 典型信号 | 参照 |
+|---|---|---|
+| 移动端小程序 | `pages.json`、`uni.scss`、`rpx`、`uni-ui` | 正文 28rpx、主按钮 88rpx、safe-area |
+| 后台管理 · 鲸天 | 深青侧栏、`el-table` | 灰表头 `#FAFAFA`、约 40px 行高 |
+| 后台管理 · 客户门户 | 白侧栏、`el-table-v2` | 白表头、39px 样本 |
+| 官网 | 全幅 Hero、品牌青导航、无登录侧栏 | 68px 导航、营销页留白 |
 
-它会先判断产品端，再给结构、组件和色值：
-
-| 产品端 | 参照 |
-|---|---|
-| 官网 | `ztocc.com` 的营销页规范 |
-| 鲸天中台 | `jt.ztocc.com` 的业务壳与 `el-table` |
-| 客户门户 | `my.ztocc.com` 的登录后布局与 `el-table-v2` |
-| 小程序 | uni-app + `rpx` 的独立体系 |
-| `ztoccui` 原型平台 | 品牌绿 `#268F61` |
+后台管理是**一种风格**，下面按实现分鲸天和门户两端；不要把它当成两种独立风格。`ztoccui` 原型平台是例外：只有明确是原型平台自身或指定 `ztoccui` 时，才用 `#268F61` 绿系。
 
 **新设计用规范目标值；改存量页先对照本端现状。** 两者不一致时分别列出，不把历史差异报成本次回归。
 
@@ -64,7 +59,7 @@
 
 它会在真实浏览器里：
 
-- **对照 ZTOCC 规范**：先确认产品端（官网 / 鲸天 / 客户门户 / 小程序 / `ztoccui`），再查本端的颜色、字号、间距、圆角、控件尺寸和同端组件；
+- **对照 ZTOCC 规范**：自动判断三种风格（移动端小程序 / 后台管理 / 官网）；后台管理再按 `el-table` / `el-table-v2` 和侧栏颜色区分鲸天与门户，再查颜色、字号、间距、圆角、控件尺寸和同端组件；
 - 量容器和子项的高度、坐标、是否截断或重叠；
 - 走一遍展开、收起、切换页签、开关弹窗；
 - 每条「有问题」都带度量值或截图位置，并标来源；
@@ -74,20 +69,13 @@
 
 **`uier` 不点名不启动。** 只发截图、只给页面地址，都不算点名。
 
-### 一张表看懂
+### 用之前，记住五件事
 
-| 我想… | 直接说 | 拿到什么 | 改代码？ |
-|---|---|---|---|
-| 设计新页面 | `用 ztocc-design 设计……` | 页面结构、组件、token | 不会 |
-| 审一次改动 | `用 cher 审……` | 分级缺陷报告、规格缺口、影响面 | 不会 |
-| 验收一个页面 | `用 uier 校验……` | ZTOCC 规范符合性 + 实测证据 | 不会 |
-
-### 用之前，记住四件事
-
-1. **`uier` 点名才启动。** 它不是每次前端改动的例行步骤。
-2. **两个 agent 都只读。** 报告交回主 agent，修不修、谁来修由主 agent 决定。
-3. **项目不是 ZTOCC 时，规范只作参考。** 按项目自身的设计给建议，不把 ZTOCC 色值判成缺陷。
-4. **模型看不了图时，DOM 仍可验。** 只有依赖截图的结论会标「未验证」。
+1. **不用先报产品端。** 它从项目文件和页面结构自动判断三种风格；判断不了会写明假设。
+2. **`uier` 点名才启动。** 它不是每次前端改动的例行步骤。
+3. **两个 agent 都只读。** 报告交回主 agent，修不修、谁来修由主 agent 决定。
+4. **项目不是 ZTOCC 时，规范只作参考。** 按项目自身的设计给建议，不把 ZTOCC 色值判成缺陷。
+5. **模型看不了图时，DOM 仍可验。** 只有依赖截图的结论会标「未验证」。
 
 ---
 
@@ -155,7 +143,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.0.4.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.0.5.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -205,7 +193,7 @@ jsdelivr 对 `@main` 有约 12 小时缓存；要最新就用 GitHub 直链或�
 
 ---
 
-## 四、cher：只读代码审查
+## 四、CSer（`cher`）：只读代码审查
 
 ### 适合什么时候
 
@@ -278,7 +266,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.0.4.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.0.5.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -289,7 +277,7 @@ coverage_rate
 
 ---
 
-## 五、uier：点名才启动的界面实测
+## 五、UIer（`uier`）：点名才启动的界面实测
 
 ### 适合什么时候
 
@@ -318,14 +306,16 @@ coverage_rate
 - **小程序**：`rpx`、28rpx 正文、88rpx 主按钮、safe-area；
 - **非 ZTOCC 项目**：以上规则只作参考，按项目自身的设计给建议。
 
-### 每个产品端用哪套规范
+### 自动判断后用哪套规范
 
-| 页面 | 参照 |
+不用先报产品端；`uier` 从页面 host、组件实现和项目文件判断。
+
+| 判断结果 | 参照 |
 |---|---|
+| 移动端小程序 | uni-app + `rpx`，主按钮 88rpx、正文 28rpx |
+| 后台管理 · 鲸天 | 深青业务壳、`el-table`、密集表单 |
+| 后台管理 · 客户门户 | 白侧栏、登录后布局、`el-table-v2` |
 | 官网 | `ztocc.com` 的营销页规范 |
-| 鲸天 | `jt.ztocc.com` 的业务壳、`el-table`、密集表单 |
-| 客户门户 | `my.ztocc.com` 的登录后布局、`el-table-v2` |
-| 小程序 | uni-app + `rpx`，主按钮 88rpx、正文 28rpx |
 | `ztoccui` 原型平台 | 品牌绿 `#268F61`，不套业务站青系 |
 | 其他项目 | ZTOCC 规则只作参考，按项目自身设计给建议 |
 
@@ -378,15 +368,14 @@ coverage_rate
 | [design/ztocc/mobile/globals.mobile.css](design/ztocc/mobile/globals.mobile.css) | 小程序 CSS 变量 |
 | [design/ztocc/check.mjs](design/ztocc/check.mjs) | 只读静态检查器 |
 
-### 先选产品端
+### 自动判断三种风格
 
-同属 ZTOCC，但不是一套 UI。混用是最常见的返工来源：
+同属 ZTOCC，但按界面风格只分三种。判断从项目文件和页面结构来，不需要用户先报：
 
-- 官网：营销页留白、大图、品牌青导航；
-- 鲸天：深青侧栏 + 白色内容区，扫描查询用灰表头 `el-table`；
-- 客户门户：白侧栏 + 白色虚拟表头 `el-table-v2`；
-- 小程序：uni-app + uni-ui，`rpx`，与桌面 Element Plus 不通用；
-- `ztoccui`：Axure 原型平台，绿系，不和业务站青系互抄。
+- **移动端小程序**：uni-app + uni-ui，`rpx`，与桌面 Element Plus 不通用；
+- **后台管理**：一种风格，分两端——鲸天深青侧栏 + `el-table` 灰表头；客户门户白侧栏 + `el-table-v2` 白表头；
+- **官网**：营销页留白、大图、品牌青导航；
+- `ztoccui`：Axure 原型平台，绿系，是例外，不算第四种风格。
 
 ### 小程序是独立一套
 
@@ -482,7 +471,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.0.4`、`uier 1.0.3`。
+当前：`cher 1.0.5`、`uier 1.0.4`。
 
 ### 跑测试
 
@@ -516,10 +505,12 @@ pmskill/
 │   ├── cher/
 │   │   ├── 1.0.2.json           # 旧版，保留升级回归
 │   │   ├── 1.0.3.json           # 上一版
-│   │   └── 1.0.4.json           # 当前
+│   │   ├── 1.0.4.json           # 上一版
+│   │   └── 1.0.5.json           # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
-│       └── 1.0.3.json           # 当前
+│       ├── 1.0.3.json           # 上一版
+│       └── 1.0.4.json           # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/

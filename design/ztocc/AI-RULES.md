@@ -3,6 +3,8 @@
 > 放到项目根目录，命名 `AGENTS.md` / `CLAUDE.md` / `.cursorrules` 均可，与 `DESIGN.md` 同级。
 > 精简版硬规则；完整依据见 `DESIGN.md`，色值真值见 `ztocc-tokens.json`。
 > 目标项目若已有 `AGENTS.md` / `CLAUDE.md`，合并而非无脑覆盖。
+>
+> 先自动判断三种风格：官网 / 后台管理 / 移动端小程序。本文件的桌面硬规则只用于**后台管理**；小程序见 `mobile/DESIGN.mobile.md`，官网不套后台密度。
 
 ## 你必须遵守
 

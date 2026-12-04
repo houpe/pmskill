@@ -92,6 +92,18 @@ class ManifestTests(unittest.TestCase):
         self.assertIn('非 ZTOCC', bundle)
         self.assertIn('项目自身', bundle)
 
+    def test_display_names(self):
+        self.assertEqual(latest('cher')['displayName'], 'CSer')
+        self.assertEqual(latest('uier')['displayName'], 'UIer')
+        self.assertTrue(latest('cher')['prompt'].startswith('你是 CSer'))
+        self.assertTrue(latest('uier')['prompt'].startswith('你是 UIer'))
+
+    def test_style_is_detected_not_requested(self):
+        bundle = bundle_text()
+        for item in ('自动判断', '移动端小程序', '后台管理', '官网'):
+            self.assertIn(item, bundle)
+        self.assertNotIn('先选产品', bundle)
+
     def test_weight_field_not_int(self):
         prompt = latest('cher')['prompt']
         self.assertRegex(prompt, r'\| C6 \| 重量字段不得用 (?:int|整数)')

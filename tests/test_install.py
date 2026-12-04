@@ -210,7 +210,7 @@ class InstallTest(unittest.TestCase):
 
     def test_upgrade_promotes_uier_model_to_session(self):
         self.preinstall_skills()
-        self.assert_success(self.install(version=previous_version("uier"), agent="uier"))
+        self.assert_success(self.install(version="1.0.0", agent="uier"))
         self.assertEqual(self.shown("uier")["manifest"]["model"]["source"], "explicit")
         self.assert_success(self.install(agent="uier"))
         self.assertEqual(self.shown("uier")["manifest"]["model"], {"source": "session"})
@@ -291,7 +291,7 @@ class InstallTest(unittest.TestCase):
 
     def test_uier_100_does_not_install_design_skill(self):
         self.preinstall_skills()
-        self.assert_success(self.install(version=previous_version("uier"), agent="uier"))
+        self.assert_success(self.install(version="1.0.0", agent="uier"))
         self.assertFalse((self.skills / "ztocc-design").exists())
 
     def test_cher_does_not_install_design_skill(self):
@@ -582,7 +582,7 @@ class InstallTest(unittest.TestCase):
 
     def test_uier_explicit_bundle_does_not_claim_inheritance(self):
         self.preinstall_skills()
-        result = self.install(version=previous_version("uier"), agent="uier")
+        result = self.install(version="1.0.0", agent="uier")
         self.assert_success(result)
         self.assertNotIn("继承当前会话", result.stdout)
         self.assertIn("不是继承会话", result.stdout)
