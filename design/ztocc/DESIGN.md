@@ -46,8 +46,8 @@
 | `brand-hover` | **`#4ED5CC`** | 悬停 —— **官方是变浅，不是变深** | 别自己调深 |
 | `dark-2` | **`#00999E`** | 官方 dark-2 色阶（深一档；**按钮 active 回品牌青，不用此值**） | 不做按钮按压色 |
 | `brand-tint` | **`#E8FFFB`** | 选中行浅底、标签底、进度槽 | 不做卡片主背景 |
-| `brand-ink` | **`#1F2D3D`** | 侧栏底（官方）；线上 jt 实测为 `#00263C`，见 D9 | 不做正文文字色 |
-| `brand-deep` | `#004B64` | 官网底部查询条 | 不做按钮 |
+| `brand-ink`（深青） | **`#00263C`** | 后台侧栏底（标准值，以后台为准）；旧框架 token `#1F2D3D` 不再用，见 D9 | 不做正文文字色 |
+| `brand-deep` | `#004B64` | 官网底部查询条（既有偏差，应收敛为深青 `#00263C`） | 不做按钮 |
 
 **官方 10 级色阶**（`reference-official-framework/tokens.css`，源 `ztocc-phecda-web/variable.scss`）：
 
@@ -67,6 +67,8 @@
 > 色阶不是等比调亮，是手挑的：`color-2` 比主色**亮而偏绿**，`color-7/8/9/10` 是往青绿深处走。自己用 lighten 算会偏。**light-8 是唯一硬编码值 `#D7F8F4`**，其余全走变量（D10）。
 
 **现有三处字面量必须收敛为一个**：`#00BEBE`（官网与中台按钮）、`#00B9B9`（中台 primary 按钮）、`#01BEBE`（门户变量）。三者肉眼无差，但拼页时会出现接缝。
+
+**青色只有两个（2026-12-05 定，以后台为准）**：淡青 `#00BEBE`、深青 `#00263C`，官网、鲸天、客户门户、小程序通用。`#00B9B9`、`#01BEBE`、`#06B0B0`、`#00DDDD`、`#004B64`、`#1F2D3D` 都不合规，`check.mjs` 见到就报；悬停 `#4ED5CC`、浅底 `#E8FFFB` 是品牌青的色阶，不算第三个青。
 
 ### 2.2 中性色
 
@@ -798,7 +800,7 @@ Before finalizing, verify every visible color, radius and spacing against DESIGN
 | D6 | jt.ztocc.com | 表格「查看」用浏览器默认蓝 `rgb(0,0,255)` + 下划线，完全没套样式 | 换成 `.ztocc-link`（品牌青、无下划线） |
 | D7 | my.ztocc.com | 同一弹窗主按钮 `#01BEBE`、次按钮 `#00BEBE` | 统一 `#00BEBE` |
 | **D8** | 官方框架 `tokens.css` | `--ztocc-table-header-bg: rgba(216,236,236)` 被 `.el-table th.el-table__cell.is-leaf { background:#fafafa }` 以更高特异性盖掉 → **这个 token 是死的，改了没反应** | 要么删掉该 token，要么把 `#fafafa` 也改成 `var(--ztocc-table-header-bg)`。现状实际生效值是 `#FAFAFA` |
-| **D9** | 官方框架 vs 线上 | 侧栏底 token 是 `#1F2D3D`（深蓝灰），线上 jt 实测是 `#00263C`（深青） | 二者不是同一代。新页面用 token `#1F2D3D`；改老页面别按 token 改，会整体变色 |
+| **D9** | 官方框架 vs 线上 | 侧栏底 token 是 `#1F2D3D`（深蓝灰），线上 jt 实测是 `#00263C`（深青） | 二者不是同一代。2026-12-05 起以后台为准：深青标准值取 `#00263C`，新页面不再用 `#1F2D3D`；改老页面别顺手整体换色，报出来即可 |
 | **D10** | 官方框架 `tokens.css` | `--el-color-primary-light-8: #d7f8f4` 是全组里唯一硬编码，其余 light-3/5/7/9 都走 `--ztocc-color-*` | 补一个 `--ztocc-color-*` 或显式注释说明为何单列，否则改主色时它会漂 |
 | **D11** | 官方框架 `tokens.css` | `--ztocc-red: #F00000`，但 `.el-tag--danger` 用 `#F55C6C`（更淡） | 要么把 tag 改用 `--ztocc-red`，要么为 tag 单独定义 `--ztocc-red-light`，别让两个红共存无名 |
 
@@ -827,6 +829,9 @@ Before finalizing, verify every visible color, radius and spacing against DESIGN
 ## 11. 检查清单（UI 评审逐条过）
 
 - [ ] 主色只出现在按钮/选中/关键数字，没有出现在正文
+- [ ] 青色只有两个：淡青 `#00BEBE`、深青 `#00263C`；搜不到 `#00B9B9`、`#01BEBE`、`#06B0B0`、`#00DDDD`（spinner 的 `#00B9B9` 是既定例外）
+- [ ] 组件是本端这套：鲸天 / 官网 Element Plus、客户门户 `el-table-v2`、小程序 uni-ui，没有别的组件库或手写仿制
+- [ ] logo 是所属端官方文件，按 180×40 显示，没有拉伸、改色或文字代替
 - [ ] 全页搜不到 `#409EFF`、`#79BBFF`、`#A0CFFF`、`#C6E2FF`、`#D9ECFF`、`#ECF5FF`
 - [ ] 卡片有 1px 描边、圆角 4–8px、无阴影
 - [ ] 页面底色只有一种
@@ -839,7 +844,7 @@ Before finalizing, verify every visible color, radius and spacing against DESIGN
 - [ ] 表单标签与控件同高对齐
 - [ ] 图标与文字间距 4–8px，图标 12/13/14/18px
 
-> 可选自检：以本文件所在目录为基准运行 `node check.mjs <目录或文件>`（只读静态启发式；marketplace 只分发速查，不含脚本）。清单不依赖未移植路径，证据可凭页面/组件重新采。
+> 可选自检：以本文件所在目录为基准运行 `node check.mjs <目录或文件>`（只读静态启发式；`install.sh` 会把脚本随 `ztocc-design` 技能一起装）。清单不依赖未移植路径，证据可凭页面/组件重新采。
 
 ---
 

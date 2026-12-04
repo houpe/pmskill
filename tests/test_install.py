@@ -20,8 +20,21 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 INSTALL_SH = REPO / "install.sh"
 PACKAGES = REPO / "packages"
+DESIGN_ROOT = REPO / "design" / "ztocc"
 BASH = "/bin/bash"
 NODE = shutil.which("node")
+
+# 装进 ztocc-design/ 的配套文件：目标相对路径 → 仓库内相对 design/ztocc/ 的路径
+DESIGN_FILES = {
+    "check.mjs": "check.mjs",
+    "AI-RULES.md": "AI-RULES.md",
+    "brand/jt-logo.png": "assets/brand/jt-logo.png",
+    "brand/jt-favicon.ico": "assets/brand/jt-favicon.ico",
+    "brand/my-logo@2x.png": "assets/brand/my-logo@2x.png",
+    "brand/my-favicon.ico": "assets/brand/my-favicon.ico",
+    "brand/ztocc-logo.png": "assets/brand/ztocc-logo.png",
+    "brand/ztocc-favicon.ico": "assets/brand/ztocc-favicon.ico",
+}
 
 
 def resolve_cli():
@@ -55,7 +68,7 @@ LATEST = dict(re.findall(r'(\w+)\) ID="cher/\w+"; LATEST="([^"]+)"', INSTALL_SH.
 NEEDED_BINARIES = [
     "bash", "node", "curl", "grep", "wc", "tr", "mktemp", "rm", "mkdir",
     "cp", "mv", "cmp", "find", "tar", "perl", "cat", "dirname", "head",
-    "sed", "sort", "env", "chmod", "ln", "uname", "sleep", "xargs",
+    "sed", "sort", "env", "chmod", "ln", "uname", "sleep", "xargs", "od",
 ]
 
 
@@ -77,6 +90,10 @@ class InstallTest(unittest.TestCase):
         self.repo = self.tmp / "repo"
         shutil.copytree(PACKAGES, self.repo / "packages")
         shutil.copy2(INSTALL_SH, self.repo / "install.sh")
+        for source in DESIGN_FILES.values():
+            local = self.repo / "design/ztocc" / source
+            local.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(DESIGN_ROOT / source, local)
         self.home = self.mkdir("home")
         self.config = self.mkdir("home/.config/opencode")
         self.data_home = self.mkdir("home/.local/share")
@@ -172,6 +189,30 @@ class InstallTest(unittest.TestCase):
 
     def design_skill(self):
         return self.skills / "ztocc-design" / "SKILL.md"
+
+    def design_dir(self):
+        return self.skills / "ztocc-design"
+
+    def assert_design_files(self, skip=()):
+        for target, source in DESIGN_FILES.items():
+            if target in skip:
+                continue
+            self.assertEqual((self.design_dir() / target).read_bytes(),
+                             (DESIGN_ROOT / source).read_bytes(), target)
+
+    def fake_asset_curl(self, corrupt=""):
+        # 只服务 design/ztocc/ 下的配套文件；URL 末段就是仓库内相对路径（corrupt 传 source 路径）
+        path = self.bin / "curl"
+        path.write_text(
+            "#!/bin/sh\nout=\"\"; url=\"\"; prev=\"\"\n"
+            "for a in \"$@\"; do\n  [ \"$prev\" = \"-o\" ] && out=\"$a\"\n"
+            "  case \"$a\" in http*) url=\"$a\" ;; esac\n  prev=\"$a\"\ndone\n"
+            "rel=\"${url##*design/ztocc/}\"\n"
+            f"case \"$rel\" in\n  \"{corrupt}\") printf 'broken' > \"$out\" ;;\n"
+            f"  *) cp \"{DESIGN_ROOT}/$rel\" \"$out\" 2>/dev/null || exit 22 ;;\nesac\n"
+        )
+        path.chmod(0o755)
+        return f"{self.bin}:{os.environ['PATH']}"
 
     def design_block(self):
         start, end = "<!-- bundle:start -->", "<!-- bundle:end -->"
@@ -341,6 +382,57 @@ class InstallTest(unittest.TestCase):
         self.assert_success(result)
         self.assertIn("已更新", result.stdout)
         self.assertNotIn("旧内容", self.design_skill().read_text())
+
+    # ---- ztocc-design 配套文件（检查器 + 官方 logo）--------------------
+    def test_uier_installs_design_assets(self):
+        self.preinstall_skills()
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assert_design_files()
+
+    def test_design_assets_repeat_install_is_idempotent(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assert_design_files()
+        self.assertIn("已存在且一致", result.stdout)
+
+    def test_design_assets_skip_custom_skill(self):
+        self.preinstall_skills()
+        custom = self.design_dir()
+        custom.mkdir()
+        (custom / "SKILL.md").write_text("# 自定义 ztocc-design\n")
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        for target in DESIGN_FILES:
+            self.assertFalse((custom / target).exists(), target)
+
+    def test_design_assets_fetched_from_mirror(self):
+        shutil.rmtree(self.repo / "design")
+        path = self.fake_asset_curl()
+        self.preinstall_skills()
+        result = self.install(agent="uier", PATH=path)
+        self.assert_success(result)
+        self.assert_design_files()
+
+    def test_design_assets_corrupt_download_warns_and_continues(self):
+        shutil.rmtree(self.repo / "design")
+        path = self.fake_asset_curl(corrupt=DESIGN_FILES["brand/jt-logo.png"])
+        self.preinstall_skills()
+        result = self.install(agent="uier", PATH=path)
+        self.assert_success(result)
+        self.assertIn("! 没装上", result.stderr)
+        self.assertFalse((self.design_dir() / "brand/jt-logo.png").exists())
+        self.assert_design_files(skip=("brand/jt-logo.png",))
+
+    def test_default_install_uses_1_2_0(self):
+        self.preinstall_skills()
+        result = self.install(agent="cher uier")
+        self.assert_success(result)
+        self.assertEqual(LATEST, {"cher": "1.2.0", "uier": "1.2.0"})
+        self.assertEqual(self.installed_version("cher"), "1.2.0")
+        self.assertEqual(self.installed_version("uier"), "1.2.0")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):

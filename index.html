@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pmskill · 说一句话，把界面做出来</title>
-<meta name="description" content="给 ZTOCC 产品经理和研发用的 AI 搭档。uier 负责设计与实现，cher 负责只读代码审查。">
+<title>pmskill · 按 ZTOCC 规范改界面，审代码</title>
+<meta name="description" content="给 ZTOCC 产品经理和研发用的 AI 搭档。uier 按规范检查页面、改界面并在真实浏览器自检；cher 只读审代码和 UI 逻辑。">
 <style>
   /* 按本机风格卡 claude-site-web「Claude 暖陶纸感官网」实现。
      色值、字体栈、圆角均取自该规范，不自行发挥。
@@ -209,7 +209,7 @@
       <div class="card">
         <span class="tag">uier</span>
         <h3>设计与实现</h3>
-        <p>你说改哪、要什么效果，它改代码、补组件、跑浏览器自检，交一份带证据的结论。默认只审查，明确说改才动手。</p>
+        <p>说「检查订单页」，它按 ZTOCC 规范逐项核对，在真实浏览器里走一遍筛选、翻页、排序，找出 UI bug、不符合规范的点，以及筛选、翻页这类操作里的逻辑 bug。明确说「改」它才动代码，改完自己再量一遍。</p>
       </div>
       <div class="card">
         <span class="tag">cher</span>
@@ -218,8 +218,8 @@
       </div>
       <div class="card">
         <span class="tag">ztocc-design</span>
-        <h3>设计规则</h3>
-        <p>内联在 uier 里的知识包，不用单独装。管配色、间距、圆角、组件结构，保证做出来的东西是同一个体系。</p>
+        <h3>ZTOCC 规范</h3>
+        <p>内联在 uier 里的知识包，不用单独装。青色只有淡青 #00BEBE 和深青 #00263C，组件、logo、间距、圆角都按所属端的官方规范，不一样就指出来并告诉你换成什么。</p>
       </div>
     </div>
   </div>
@@ -236,7 +236,7 @@
       </li>
       <li>
         <h3>说</h3>
-        <p>「用 uier 把后台订单页的筛选区改成横向，补上分页」。它改完会在真实浏览器里量一遍，截图和结论一起给你。</p>
+        <p>「用 uier 检查订单查询页」。它打开真实页面按规范逐项核对，走一遍筛选、翻页，把问题按严重程度列给你。要改就说「用 uier 把筛选区改成横向」，改完它自己再量一遍。</p>
       </li>
       <li>
         <h3>审</h3>
@@ -260,7 +260,7 @@
       </details>
       <details>
         <summary>和直接让 AI 写代码有什么区别</summary>
-        <p>它会先读项目里已有的组件和规范，优先复用而不是重写。改完在真实浏览器里量布局、走交互，交的是证据，不是「应该没问题」。</p>
+        <p>它按 ZTOCC 规范从严核对：组件、logo、青色和所属端不一样就指出来，并告诉你换成什么。然后在真实浏览器里量布局、走交互，交的是证据，不是「应该没问题」。</p>
       </details>
       <details>
         <summary>支持哪些项目类型</summary>

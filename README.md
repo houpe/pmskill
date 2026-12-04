@@ -11,7 +11,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.1.1` · `uier 1.1.1`
+当前版本：`cher 1.2.0` · `uier 1.2.0`
 
 ---
 
@@ -31,6 +31,8 @@
 
 **不需要懂：** Git、分支、提交、命令行。**只要说清：** 哪个页面、哪块区域、要什么效果。说不清区域时，直接描述你看到的样子，例如「列表上方那排搜索框」。
 
+**规范底线（从严）：**组件只用中通这套（鲸天 / 官网用 Element Plus，客户门户用 `el-table-v2`，小程序用 uni-ui），logo 用官方文件，青色只有淡青 `#00BEBE` 和深青 `#00263C`。和所属端不一样就报，并写明应改成什么。
+
 ### 1. 改界面
 
 `uier` 是 agent。说清页面和要改什么即可：
@@ -40,7 +42,7 @@
 | 新页面 | 用 uier 做一个网点录单页 |
 | 空状态 | 用 uier 设计扫描查询页的空状态 |
 | 改现有页 | 用 uier 改订单查询页的筛选区，保留现有表头和页签 |
-| 补图标 | 用 uier 把后台的「＋」「⋯」换成线性图标 |
+| 补图标 | 用 uier 把后台的「＋」「⋯」换成 iconfont 填充图标 |
 | 加分页 | 用 uier 给任务列表加总数、页码和每页条数 |
 | 换表格 | 用 uier 把任务表格换成 ZTOCC 表头、行高和空态 |
 | 小程序 | 用 uier 改小程序下单页的按钮，保留现有布局 |
@@ -81,7 +83,7 @@
 1. **不用先报产品端。** 它从项目文件和页面结构自动判断三种风格；判断不了会写明假设。你明确指定的风格优先于自动判断。
 2. **`uier` 点名才启动。** 默认只审查；明确说「设计 / 改 / 新增」才写代码。
 3. **`cher` 只读。** 它审代码里的 UI 逻辑，但不打开浏览器；真实渲染看 `uier` 自检。
-4. **项目不是 ZTOCC 时，规范只作参考。** 按项目自身的设计给建议，不把 ZTOCC 色值判成缺陷。
+4. **默认按 ZTOCC 规范从严判。** 组件、logo、青色和所属端不一样就报，并写明应改成什么；老页面的历史偏差标「既有」，照样报。只有你明说「这不是 ZTOCC 项目」时，规范才只作参考。
 5. **模型看不了图时，DOM 仍可验。** 只有依赖截图的结论会标「未验证」。
 
 ### 拿到结果后怎么验收
@@ -109,20 +111,22 @@ AI 交的是「初稿 + 证据」，产品经理做终审。
 
 - OpenCode V2，已装 [oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim)；
 - 用户配置里已有活动 preset（脚本不会替你选）；
-- Node.js 或 Bun。
+- Node.js 或 Bun；
+- `uier` 做真实页面检查要有 `ego-browser`（Eaglet 浏览器命令行）。没装时它只做静态检查，实测项标「未验证」。
 
 ### 安装
 
-**`cher`（代码审查）：**
+一条命令装齐 `cher` 和 `uier`（`uier` 同时生成 `ztocc-design`，内含检查器与官方 logo）：
 
 ```bash
-curl -fsSL https://cdn.jsdelivr.net/gh/houpe/pmskill@main/install.sh | bash
+curl -fsSL https://pmskill.ztocc.work/install.sh | bash
 ```
 
-**`uier`（设计与实现，同时生成 `ztocc-design`）：**
+只装其中一个：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/install.sh | OCR_AGENT=uier bash
+curl -fsSL https://pmskill.ztocc.work/install.sh | OCR_AGENT=uier bash   # 只装 uier
+curl -fsSL https://pmskill.ztocc.work/install.sh | OCR_AGENT=cher bash   # 只装 cher
 ```
 
 **从本地仓库安装（试用未发布版本）：**
@@ -130,8 +134,8 @@ curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/install.sh | OCR
 ```bash
 git clone https://github.com/houpe/pmskill.git
 cd pmskill
-./install.sh                  # cher
-OCR_AGENT=uier ./install.sh   # uier
+./install.sh                  # 一次装齐
+OCR_AGENT=uier ./install.sh   # 只装 uier
 ```
 
 ### 装完怎么生效
@@ -167,7 +171,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.1.1.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.2.0.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -179,7 +183,7 @@ bunx oh-my-opencode-slim marketplace enable cher/cher --user
 | 变量 | 作用 |
 |---|---|
 | `OCR_AGENT=cher\|uier` | 装哪个 agent，默认 `cher` |
-| `VERSION=1.1.1` | 指定版本，默认取该 agent 最新版 |
+| `VERSION=1.2.0` | 指定版本，默认取该 agent 最新版 |
 | `MIRROR=jsdelivr\|github\|gitmirror\|ghfast` | 强制某个下载源 |
 | `NPM_REGISTRY=...` | 覆盖 npm 源，默认 `registry.npmmirror.com` |
 | `CLI="npx oh-my-opencode-slim"` | 换用指定 CLI |
@@ -303,6 +307,7 @@ coverage_rate
 | 渲染 | `v-if` / `v-show` / 条件 class 是否漏分支；列表 `key`；`v-html` 是否 XSS；图片 `alt` |
 | 响应式 | 窄屏是否溢出、遮挡、要点不到；断点逻辑是否与目标端一致 |
 | 可访问性 | label 关联、`aria-*`、焦点顺序、Esc 关闭、错误提示不只靠颜色 |
+| ZTOCC 规范 | 青色是否只有淡青 `#00BEBE`、深青 `#00263C`；组件库是否本端这套；图标是否填充式；logo 是否官方文件；找得到 `check.mjs` 就逐条核对命中 |
 
 它只审代码，不判断真实渲染。截断、重叠、z-index、实际点击结果，仍由 `uier` 在实现后自检。
 
@@ -320,7 +325,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.1.1.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.2.0.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -335,6 +340,7 @@ coverage_rate
 
 ### 适合什么时候
 
+- 验收研发刚改完的页面：按 ZTOCC 规范逐项核对，走一遍筛选、翻页、排序，找出 UI bug、不符合规范的点和只读能测的逻辑 bug；
 - 新页面、新组件，或改现有页面；
 - 补表格、分页、图标、弹窗等组件；
 - 改完界面，需要真实浏览器量一遍。
@@ -353,21 +359,23 @@ coverage_rate
 
 ### 它会怎么做
 
-1. **看栈**：`package.json`、目录结构、已有组件。Vue + Element Plus 优先用 `el-table`、`el-pagination`、`el-icon`；手写 HTML/JS 保留现有类名和数据逻辑。
+1. **看栈**：`package.json`、目录结构、已有组件。组件只用本端这套：Vue + Element Plus 用 `el-table`、`el-pagination`、`el-icon`；手写 HTML/JS 保留现有类名和数据逻辑。
 2. **看缺口**：页面有没有表格、分页、图标、弹窗、工具条；缺什么补什么，不只覆盖颜色。
 3. **按配方落**：表格、分页、图标、弹窗按[实现配方](design/ztocc/recipes/)的结构写；不用「＋」「⋯」文字当图标，不用 CSS 假装分页。
 4. **改代码**：只改点名范围；组件优先复用项目已有实现。
 5. **跑检查**：项目已有的 lint、类型检查、相关测试，只跑改动范围；失败如实记录。
-6. **浏览器自检**：量表头色、行高、分页状态、图标尺寸、弹窗位置和 375px 窄屏；只报代码不算完成。
+6. **浏览器自检**：量两个青色、表头色、行高、分页状态、图标尺寸、logo 尺寸、弹窗位置和 375px 窄屏；只报代码不算完成。
+7. **逻辑走查（只读）**：筛选、翻页、排序、切每页条数逐项操作并回读，查页码不回第 1 页、总数不对、筛选丢失、重复请求、空态与报错没提示这类逻辑 bug；会写数据的操作不点，交给 `cher` 审代码。
 
 ### 会校验哪些 ZTOCC 规范
 
-- **颜色**：本端主色、语义色、悬停/按下态；不混 Element 默认蓝，不把历史色值当新标准；
+- **颜色**：青色只有淡青 `#00BEBE`、深青 `#00263C` 两个（以后台为准），其余青和 Element 默认蓝都报；再看语义色、悬停/按下态；
+- **组件与 logo**：组件库必须是本端这套，logo 必须是所属端官方文件、按 180×40 显示；
 - **字号与排版**：正文、辅助文字、标题的字号和行高；
 - **间距与尺寸**：4px 标尺、圆角、控件高度、点击区；
 - **同端组件**：鲸天 `el-table` 的灰表头与 40px 行高，客户门户 `el-table-v2` 的白表头与 39px 样本，不能互判；
 - **小程序**：`rpx`、28rpx 正文、88rpx 主按钮、safe-area；
-- **非 ZTOCC 项目**：以上规则只作参考，按项目自身的设计给建议。
+- **从严**：以上规则默认都判；只有你明说「这不是 ZTOCC 项目」时才只作参考。
 
 ### 自动判断后用哪套规范
 
@@ -380,9 +388,9 @@ coverage_rate
 | 后台管理 · 客户门户 | 白侧栏、登录后布局、`el-table-v2` |
 | 官网 | `ztocc.com` 的营销页规范 |
 | `ztoccui` 原型平台 | 品牌绿 `#268F61`，不套业务站青系 |
-| 其他项目 | ZTOCC 规则只作参考，按项目自身设计给建议 |
+| 其他项目 | 默认按最接近的一端从严；你明说「这不是 ZTOCC 项目」才只作参考 |
 
-新旧页面分开：**新设计用目标值，存量页只列现状**；历史差异不算本次回归。
+新旧页面分开标来源：**历史偏差标「既有」，照样报**，但不算本次回归。
 
 ### 报告长这样
 
@@ -406,7 +414,7 @@ coverage_rate
 静态校验：命令 ｜ 退出码 ｜ 结果
 
 【通过】检查点 ｜ 证据
-【有问题】严重｜高｜中｜低  逐条：位置 ｜ 现象 ｜ 证据 ｜ 来源 ｜ 建议
+【有问题】严重｜高｜中｜低  逐条：类型（UI bug / 不符合规范 / 逻辑 bug）｜ 位置 ｜ 现象 ｜ 证据 ｜ 来源 ｜ 建议（不符合规范的写「现状 → 改成什么」）
 【规格缺口】位置 ｜ 想校验的点 ｜ 缺的依据 ｜ 建议由谁确认
 【未验证】项目 ｜ 原因
 已排除疑似问题：N 条
@@ -462,7 +470,7 @@ coverage_rate
 - 正文 28rpx、次要 24rpx、页边 32rpx；
 - 主按钮 88rpx 高、44rpx 圆角；
 - 卡片 20rpx 圆角、16rpx 内边距；
-- 主色 `#01BEBE`；桌面框架目标仍是 `#00BEBE`；
+- 主色 `#00BEBE`（2026-12-05 起青色以后台为准，四端同值；深青 `#00263C`）；
 - `88rpx` 只在 375px 宽视口等于 44px，不要宣称所有设备都达 44px 点击区。
 
 ### 实现配方
@@ -471,14 +479,14 @@ coverage_rate
 
 - 表格：工具条 + 表头 + 行 + 空态 + 分页；
 - 分页：总数、页码、每页条数、切页事件；
-- 图标：统一线性图标，不用 emoji 或文字符号；
+- 图标：项目 iconfont 的填充式 SVG，12 / 13 / 14 / 18 四档，不用 emoji、文字符号或 24 网格描边图标；
 - 按钮、标签、弹窗、表单：按组件规格写，不只覆盖颜色。
 
 `ztocc-design` 是 `uier` 的内部知识包，不需要单独点名。
 
 ### 非 ZTOCC 项目
 
-ZTOCC 规范只作参考，不判为缺陷。按目标项目自身的需求、设计稿和现有组件提修改建议；缺依据写「规格缺口」，不硬套色值和尺寸。
+默认从严。只有你明说「这不是 ZTOCC 项目」「不套 ZTOCC 规范」时，ZTOCC 规范才只作参考、不判为缺陷，改按目标项目自身的需求、设计稿和现有组件提修改建议；缺依据写「规格缺口」。
 
 ### 静态检查器
 
@@ -493,6 +501,8 @@ node design/ztocc/check.mjs <改动的文件或目录> --json
 | `2` | 没有完成扫描 |
 
 它只提供线索，不替代浏览器实测。
+
+`install.sh` 会把检查器随 `ztocc-design` 技能装到 `<配置目录>/opencode/skills/ztocc-design/check.mjs`，`uier` 和 `cher` 在任何项目里都能跑；目标是目录时会连根上的 `package.json` 一起扫，查出 Ant Design、Vant 这类非 ZTOCC 组件库依赖。
 
 ---
 
@@ -519,7 +529,7 @@ flowchart LR
   "manifest": {
     "id": "cher/cher",
     "agentName": "cher",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "model": { "source": "session" },
     "tools": ["read", "glob", "grep", "bash"],
     "prompt": "..."
@@ -533,7 +543,7 @@ flowchart LR
 
 - `cher` 不声明技能：判据全部内联，装到哪台机器都能跑；
 - `uier` 声明 `ui-ux-pro-max` 和 `impeccable`：它们带 CSV 或引擎，没法内联；
-- 安装 `uier` 时另生成 `ztocc-design`：它是 `uier` 的内部规则包，不是独立入口，也不会被加进 preset 权限；
+- 安装 `uier` 时另生成 `ztocc-design`：它是 `uier` 的内部规则包，不是独立入口，也不会被加进 preset 权限；目录里同时放入 `check.mjs`、`AI-RULES.md` 和官方 logo（`brand/`）；
 - 同名自定义技能或符号链接会被跳过，**包已启用不等于设计技能已写入**。
 
 ### 安装脚本做了什么
@@ -548,7 +558,7 @@ flowchart TB
   S -.->|"验包和状态都成功"| Z["生成 ztocc-design"]
 ```
 
-脚本先校验 JSON、ID 和版本，再动包存储；升级不先卸载旧版；`verify` 或 `status` 失败就报错，不落设计技能。
+脚本先校验 JSON、ID 和版本，再动包存储；升级不先卸载旧版；`verify` 或 `status` 失败就报错，不落设计技能。检查器和 logo 装不上只告警，不让安装失败。
 
 ---
 
@@ -560,7 +570,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.1.1`、`uier 1.1.1`。
+当前：`cher 1.2.0`、`uier 1.2.0`。
 
 ### 跑测试
 
@@ -609,14 +619,14 @@ pmskill/
 │   │   ├── 1.0.5.json           # 上一版
 │   │   ├── 1.0.6.json           # 上一版
 │   │   ├── 1.1.0.json           # 上一版
-│   │   └── 1.1.1.json           # 当前
+│   │   └── 1.2.0.json            # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.1.1.json           # 当前
+│       └── 1.2.0.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/

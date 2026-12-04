@@ -3,7 +3,7 @@
  * ZTOCC 设计体系检查器（只读静态启发式）
  *
  * 用法：
- *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / Vue / JSX / TSX / HTML
+ *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / Vue / JSX / TSX / HTML（目录根上的 package.json 一并查依赖）
  *   node check.mjs src --json              # 机器可读输出
  *   node check.mjs src --quiet             # 只输出违规项
  *
@@ -13,9 +13,17 @@
  */
 
 import { readdir, readFile, lstat } from "node:fs/promises";
-import { join, extname, relative } from "node:path";
+import { join, extname, basename, relative } from "node:path";
 
 const EXTS = new Set([".css", ".scss", ".less", ".sass", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
+// 只认文件名恰为 package.json 的 JSON：组件库依赖只写在这里，其它 .json 仍不扫
+const isPkgJson = (p) => basename(p) === "package.json";
+// 桌面端只许 Element Plus / el-table-v2，小程序只许 uni-ui（DESIGN.md §1）
+const FOREIGN_UI = new Set([
+  "ant-design-vue", "antd", "@ant-design/icons", "@ant-design/icons-vue", "vant", "@vant/ui",
+  "view-design", "iview", "iview-ui", "view-ui-plus", "naive-ui", "tdesign-vue-next", "tdesign-vue",
+  "tdesign-react", "tdesign-miniprogram", "@arco-design/web-vue", "@arco-design/web-react",
+]);
 // raw/、screenshots/ 是抓取存档与截图，不是产品代码，扫进来只会淹没真实问题
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "reference-ztoccui", "reference-official-framework"]);
 
@@ -45,11 +53,23 @@ const RULES = [
     level: "⚠️",
     title: "品牌青存在多个字面量",
     test: (line, sel) => {
-      const m = line.match(/#00b9b9|#01bebe/i);
+      const m = line.match(/#00b9b9|#01bebe|#06b0b0|#00dddd/i);
       if (!m) return null;
-      // spinner 实测取 micro-app 层 primary #00B9B9（DESIGN.md §8.8.2），属既定例外
-      if (/\b(loading|spinner|circular)\b/i.test(line + " " + sel)) return null;
-      return `发现 ${m[0]}，应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外`;
+      // spinner 实测取 micro-app 层 primary #00B9B9（DESIGN.md §8.8.2），只放行这一个值
+      if (/^#00b9b9$/i.test(m[0]) && /\b(loading|spinner|circular)\b/i.test(line + " " + sel)) return null;
+      return `发现 ${m[0]}，青色只有两个：淡青 #00BEBE、深青 #00263C（以后台为准）；主色应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外`;
+    },
+  },
+  {
+    id: "wrong-dark-cyan",
+    level: "⚠️",
+    title: "深青不是后台标准值",
+    test: (line) => {
+      const m = line.match(/#004b64|#1f2d3d/i);
+      if (!m) return null;
+      // 只查上色属性：深青当文字色是正常用法，报出来全是误判
+      if (!/(background|border|box-shadow|outline|fill)\s*[-a-z]*\s*:/i.test(line)) return null;
+      return `深青标准值是 #00263C（以后台为准，DESIGN.md D9）；#004B64 是官网底条旧值，#1F2D3D 是旧框架侧栏变量`;
     },
   },
   {
@@ -179,7 +199,7 @@ async function collect(target, acc = []) {
   const s = await lstat(target);
   if (s.isSymbolicLink()) abort(`${target} 是符号链接，不跟随到目标`);
   if (s.isFile()) {
-    if (EXTS.has(extname(target))) acc.push(target);
+    if (EXTS.has(extname(target)) || isPkgJson(target)) acc.push(target);
     return acc;
   }
   if (!s.isDirectory()) return acc; // FIFO / socket 之类，不读
@@ -214,7 +234,10 @@ if (!target) {
 }
 
 const files = await collect(target).catch((err) => abort(`无法读取 ${target}（${err.code || err.message}）`));
-if (!files.length) abort(`${target} 下没有可扫描的文件（${[...EXTS].join(" ")}），不视为通过`);
+// 目录根上的 package.json 一并扫；子目录里的不找（递归只认 EXTS，不会带出嵌套 package.json）
+const rootPkg = join(target, "package.json");
+if (await lstat(rootPkg).then((s) => s.isFile() && !s.isSymbolicLink()).catch(() => false)) files.push(rootPkg);
+if (!files.length) abort(`${target} 下没有可扫描的文件（${[...EXTS].join(" ")} package.json），不视为通过`);
 
 const findings = [];
 let scanned = 0;
@@ -285,7 +308,7 @@ function isNoise(code) {
   return false;
 }
 
-for (const file of files) {
+for (const file of files.filter((f) => !isPkgJson(f))) {
   const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
   scanned++;
   const lines = text.split(/\r?\n/);
@@ -312,6 +335,34 @@ for (const file of files) {
       }
     }
   });
+}
+
+// package.json 不是样式表，按依赖段解析，一行一条
+for (const file of files.filter(isPkgJson)) {
+  const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
+  scanned++;
+  let pkg;
+  try {
+    pkg = JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch (err) {
+    abort(`${file} 不是合法 JSON（${err.message}），本次未完成扫描`);
+  }
+  const lines = text.split(/\r?\n/);
+  for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
+    for (const name of Object.keys(pkg[section] || {})) {
+      if (!FOREIGN_UI.has(name)) continue;
+      const at = Math.max(0, lines.findIndex((l) => l.includes(`"${name}"`)));
+      findings.push({
+        file: relative(process.cwd(), file),
+        line: at + 1,
+        rule: "foreign-ui-lib",
+        level: "⚠️",
+        title: "依赖了非 ZTOCC 组件库",
+        message: `依赖了 ${name}：ZTOCC 桌面端只用 Element Plus（鲸天 / 官网）或 el-table-v2（客户门户），小程序只用 uni-ui；确认后换成本端组件`,
+        snippet: lines[at].trim().slice(0, 140),
+      });
+    }
+  }
 }
 
 /* ── 报告 ───────────────────────────────────────────────────────── */

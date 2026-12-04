@@ -36,7 +36,7 @@
 | `#01BEBE` | 27 | `createOrder/` 下单业务 | 业务线自带 |
 | `#00DDDD` | 25 | 只作渐变起点 | 渐变专用 |
 
-**规范值取 `#01BEBE`**（与客户门户根变量 `--ztocc-color` 一致；桌面框架目标仍是 `#00BEBE`，两端分别取值）。现状是分裂的，跨页面跳转能看到色差，见缺陷 **M1**。
+**规范值取 `#00BEBE`**（2026-12-05 起青色以后台为准，四端只用淡青 `#00BEBE`、深青 `#00263C` 两个值；原先取 `#01BEBE` 是为了对齐客户门户根变量，已作废）。现状是分裂的，跨页面跳转能看到色差，见缺陷 **M1**。
 
 **品牌渐变**（PC 端没有）：
 
@@ -44,7 +44,7 @@
 background: linear-gradient(270deg, #00DDDD 0%, #00B9B9 100%);
 ```
 
-右→左，亮青起、主色收。规范值应改为 `linear-gradient(270deg, #4ED5CC 0%, #01BEBE 100%)`。
+右→左，亮青起、主色收。规范值应改为 `linear-gradient(270deg, #4ED5CC 0%, #00BEBE 100%)`。
 
 ### 1.2 文字
 
@@ -185,7 +185,7 @@ $number: 'DIN Alternate-Bold';
 ```
 生成 uni-app 页面，遵守 ZTOCC 移动端规范：
 - 单位 rpx，设计稿 750，页面左右边距 32rpx
-- 主色 #01BEBE（不要用 #00B9B9 / #00BEBE / #00DDDD）
+- 主色 #00BEBE（不要用 #00B9B9 / #01BEBE / #00DDDD）
 - 正文 rgba(0,0,0,0.8) 28rpx，次要 rgba(0,0,0,0.4) 24rpx，标题 36rpx
 - 金额用 font-family: 'DIN Alternate-Bold'，64rpx 或 120rpx
 - 主按钮高 88rpx，圆角 44rpx（胶囊）；卡片圆角 20rpx，内边距 16rpx
@@ -200,7 +200,7 @@ $number: 'DIN Alternate-Bold';
 
 ## 8. 检查清单
 
-- [ ] 主色只有一个值 `#01BEBE`，没有第二个青
+- [ ] 主色只有一个值 `#00BEBE`，没有第二个青
 - [ ] 没有 `#2979FF`（uni-ui 默认蓝）
 - [ ] success/warning/error 不是 `#4CD964 / #F0AD4E / #DD524D`
 - [ ] 正文 28rpx、次要 24rpx，没有 22/26/30/34rpx

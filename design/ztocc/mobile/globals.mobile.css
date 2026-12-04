@@ -8,7 +8,7 @@
 
 page {
   /* ── 品牌 ── */
-  --ztocc-brand: #01BEBE;              /* 规范值（与客户门户根变量一致；桌面框架目标 #00BEBE）；现状多为 #00B9B9，见 M1 */
+  --ztocc-brand: #00BEBE;              /* 规范值：2026-12-05 起青色以后台为准，四端同值；现状多为 #00B9B9，见 M1 */
   --ztocc-brand-live: #00B9B9;         /* 线上主力值，仅作对照，不要用于新代码 */
   --ztocc-brand-light: #4ED5CC;        /* 渐变起点 / hover */
   --ztocc-brand-bright: #00DDDD;       /* 现状渐变起点，建议替换为 --ztocc-brand-light */

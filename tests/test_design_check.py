@@ -51,6 +51,54 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
 
+    def test_other_cyans_are_brand_literals(self):
+        # 青色只有两个：#00BEBE 与 #00263C，其余一律算偏差
+        self.write('cyan.css', '.a { color: #06B0B0; }\n.b { background: #00DDDD; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('brand-literal', 1), ('brand-literal', 2)])
+
+    def test_spinner_exception_only_covers_00b9b9(self):
+        # spinner 例外只放行 #00B9B9，#06B0B0 在 spinner 上也照报
+        self.write('spin2.css', '.spinner { color: #00B9B9; }\n.spinner { background: #06B0B0; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [(f['rule'], f['line']) for f in data['findings']]), (0, [('brand-literal', 2)]), proc.stdout)
+
+    def test_dark_cyan_on_paint_property_is_flagged(self):
+        # #004B64 / #1F2D3D 出现在背景、描边类属性上即非标深青
+        self.write('dark.css', 'a { background: #004B64; }\n.sidebar { background-color: #1F2D3D; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('wrong-dark-cyan', 1), ('wrong-dark-cyan', 2)])
+
+    def test_dark_cyan_as_text_color_is_allowed(self):
+        # 深青当文字色不算（避免把深色文字误判）
+        self.write('dark2.css', 'a { color: #1F2D3D; }\n')
+        self.assertEqual(report(str(self.dir))[1]['total'], 0)
+
+    def test_foreign_ui_lib_in_package_json(self):
+        self.write('package.json', '{\n  "dependencies": {\n    "ant-design-vue": "^4.0.0",\n    "element-plus": "^2.7.0"\n  }\n}\n')
+        proc, data = report(str(self.dir / 'package.json'))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('foreign-ui-lib', 3)])
+
+    def test_element_plus_only_package_json_passes(self):
+        self.write('package.json', '{"devDependencies": {"element-plus": "^2.7.0"}}\n')
+        self.assertEqual(report(str(self.dir / 'package.json'))[1]['total'], 0)
+
+    def test_directory_root_package_json_is_scanned(self):
+        # 目录根上的 package.json 一并扫；子目录里的不找（只看这一层）
+        self.write('ok.css', 'a { color: #00BEBE; }\n')
+        self.write('package.json', '{"dependencies": {"vant": "^4.0.0"}}\n')
+        self.write('sub/package.json', '{"dependencies": {"antd": "^5.0.0"}}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned'], [f['rule'] for f in data['findings']]), (0, 2, ['foreign-ui-lib']), proc.stdout)
+
+    def test_other_json_files_still_exit_2(self):
+        proc = run(str(self.write('foo.json', '{"dependencies": {"antd": "^5.0.0"}}\n')))
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(proc.stdout, '')
+
     def test_warning_only_exits_0(self):
         self.write('warn.css', 'a { padding: 10px 12px; }\n')
         proc, data = report(str(self.dir))

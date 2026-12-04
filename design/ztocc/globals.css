@@ -30,8 +30,8 @@
   --ztocc-brand-hover: #4ED5CC;   /* = color-5，官方主按钮 hover */
   --ztocc-dark-2: #00999E;        /* = color-7，官方 dark-2 色阶（色阶值；按钮 active 回品牌青，不用此值） */
   --ztocc-brand-tint: #E8FFFB;    /* = color-6，官方 light-9 */
-  --ztocc-brand-ink: #1F2D3D;     /* 官方侧栏底；线上 jt 实测为 #00263C，见 D9 */
-  --ztocc-brand-deep: #004B64;    /* 官网底部查询条 */
+  --ztocc-brand-ink: #00263C;     /* 深青标准值：以后台侧栏为准；旧框架 token #1F2D3D 不再用，见 D9 */
+  --ztocc-brand-deep: #00263C;    /* 深青标准值；官网底条现值 #004B64 是既有偏差 */
   /* 表头底：官方 token 名为 --ztocc-table-header-bg 且值 rgba(216,236,236)，
      但线上实际渲染是 #FAFAFA（D8）。这里取实际渲染值，并把下面 .el-table th
      改成引用本变量，避免再出现"改了没反应"。 */
@@ -274,7 +274,7 @@
 }
 
 /* ── 4b. 产品端实测别名（按产品端与组件命名，不覆盖全局 primary） ─────── */
-/* 这些是现网观测到的具体角色值，供 Tailwind 按端取用；不是全站主题。
+/* 这些是现网观测到的具体角色值，只作现状对照，新代码不要取用；其中 #00b9b9 是非标准青（标准只有淡青 #00BEBE、深青 #00263C）。
    例如 bg-ztocc-web-nav / bg-ztocc-jt-dialog-action / bg-ztocc-my-login-action。 */
 @theme {
   /* ztocc.com/home */

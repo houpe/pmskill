@@ -67,7 +67,7 @@ class ManifestTests(unittest.TestCase):
         root = ROOT / 'design' / 'ztocc' / 'mobile'
         tokens = json.loads((root / 'ztocc-tokens.mobile.json').read_text(encoding='utf-8'))
         css = (root / 'globals.mobile.css').read_text(encoding='utf-8')
-        self.assertEqual(tokens['brand']['canonical'], '#01BEBE')
+        self.assertEqual(tokens['brand']['canonical'], '#00BEBE')
         self.assertEqual(tokens['color']['bg']['page'], '#F2F2F2')
         self.assertIn('#00BEBE', tokens['brand']['canonicalNote'])
         self.assertIn('--ztocc-bg-page: #F5F5F5', css)
@@ -82,15 +82,47 @@ class ManifestTests(unittest.TestCase):
 
     def test_mobile_rules_reach_agents(self):
         bundle = bundle_text()
-        for item in ('uni-ui', '28rpx', '88rpx', '#01BEBE', '375'):
+        for item in ('uni-ui', '28rpx', '88rpx', '渐变 `270deg, #4ED5CC 0%, #00BEBE 100%`', '375'):
             with self.subTest(item=item):
                 self.assertIn(item, bundle)
 
-    def test_non_ztocc_projects_get_reference_not_defects(self):
-        # 项目不是 ZTOCC 时仍要能提修改建议，但不能把 ZTOCC 规则当缺陷判据。
+    def test_strict_unless_user_says_non_ztocc(self):
+        # 默认从严：只有用户明说不是 ZTOCC 项目才放宽，自动判断不能自行放宽。
         bundle = bundle_text()
-        self.assertIn('非 ZTOCC', bundle)
+        self.assertIn('默认按 ZTOCC 规范从严核对', bundle)
+        self.assertIn('只有用户明说「这不是 ZTOCC 项目」', bundle)
         self.assertIn('项目自身', bundle)
+        self.assertIn('不因此放宽', bundle)
+
+    def test_two_cyans_standard(self):
+        # 青色以后台为准，只留淡青和深青两个；其余青都要在提示词里点名不合规。
+        self.assertIn('青色只有两个', bundle_text())
+        for agent in ('uier', 'cher'):
+            prompt = latest(agent)['prompt']
+            for item in ('#00BEBE', '#00263C', '#00B9B9', '#01BEBE', '#06B0B0', '#00DDDD',
+                         '#004B64', '#1F2D3D'):
+                self.assertIn(item, prompt, f'{agent} 提示词缺少青色标准 {item}')
+
+    def test_icons_are_fill_not_stroke(self):
+        # 图标配方曾写 24 网格描边，和 check.mjs 的 icon-stroke 规则自相矛盾。
+        for agent in ('uier', 'cher'):
+            prompt = latest(agent)['prompt']
+            self.assertNotIn('stroke-width: 1.8', prompt)
+            self.assertNotIn('24×24', prompt)
+            self.assertIn('1024', prompt)
+
+    def test_component_library_and_logo_required(self):
+        for agent in ('uier', 'cher'):
+            prompt = latest(agent)['prompt']
+            for item in ('组件只用本端这套', 'Element Plus', 'el-table-v2', 'uni-ui',
+                         'jt-logo.png', 'ztocc-logo.png', 'my-logo@2x.png', '180×40'):
+                self.assertIn(item, prompt, f'{agent} 提示词缺少 {item}')
+
+    def test_checker_path_ships(self):
+        for agent in ('uier', 'cher'):
+            prompt = latest(agent)['prompt']
+            self.assertIn('skills/ztocc-design', prompt)
+            self.assertIn('check.mjs', prompt, f'{agent} 提示词没有检查器路径')
 
     def test_display_names(self):
         self.assertEqual(latest('cher')['displayName'], 'cher')

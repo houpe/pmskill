@@ -8,7 +8,7 @@
 
 ## 你必须遵守
 
-1. **品牌青唯一值 `#00BEBE`**。禁止出现 `#409EFF`、`#79BBFF`、`#A0CFFF`、`#C6E2FF`、`#D9ECFF`、`#ECF5FF`（Element 默认蓝及色阶），也禁止自造 `#00B9B9` / `#01BEBE` 变体。
+1. **青色只有两个，以后台为准**：淡青（品牌青）`#00BEBE`、深青 `#00263C`（后台侧栏底）。禁止出现 `#409EFF`、`#79BBFF`、`#A0CFFF`、`#C6E2FF`、`#D9ECFF`、`#ECF5FF`（Element 默认蓝及色阶），也禁止 `#00B9B9` / `#01BEBE` / `#06B0B0` / `#00DDDD`（非标准青）和 `#004B64` / `#1F2D3D`（非标准深青）。
 2. **颜色只走变量**：`var(--el-color-primary)` / `var(--ztocc-brand)`，不写字面量。
 3. **卡片公式**：白底 + `1px solid #EBEEF5` + 圆角 8px + **无阴影**。阴影只给弹窗、下拉、门户登录卡。
 4. **正文 14px / 行高 22px**，最小字号 12px。不要用 300 及以下字重。
@@ -29,6 +29,8 @@
 19. **灰阶全用 `rgba(0,0,0,x)`**，不用 hex；官方序列没有 `grey-8`，不是漏抄。
 20. **语义色用官方值**：green `#00B90B`、red `#F00000`、orange `#FF7300`、yellow `#FFDE00`、sea-blue `#0092FF`。不是 Element 的 `#67C23A` / `#F56C6C`。
 21. **浮层只有两种形态**：多开关无确认 → popover（4px 圆角 / `0 0 12px rgba(0,0,0,.12)`）；有表单要确认 → 960 弹窗（8px / 双层阴影）。**jt 没有侧滑抽屉**，长表单拆成分步页面。
+22. **组件只用本端这套**：鲸天和官网用 Element Plus（`el-table`、`el-pagination`、`el-form`、`el-dialog`、`el-icon`），客户门户用 `el-table-v2`，小程序用 `uni-ui`。别的组件库（Ant Design、Vant、TDesign、Naive UI、iView、Arco）和手写仿制的表格、分页、弹窗都不合规，报出来并写明换成本端哪个组件。
+23. **logo 与 favicon 用官方文件**：官网 `ztocc-logo.png`、客户门户 `my-logo@2x.png`、中台 `jt-logo.png`，按 180×40 显示，不拉伸、不改色、不用文字或自绘图代替；favicon 用青色圆环版。文字 logo、色块 logo、拉伸变形都报。
 
 ## 你不是在设计什么
 
@@ -72,4 +74,4 @@
 
 ## 交付前自检
 
-核对 `DESIGN.md` §11 检查清单逐条过。可选自检：以本文件所在目录为基准运行 `node check.mjs <目录或文件>`（只读静态启发式，扫硬编码色值/非标间距/小字号；marketplace 只分发速查，不含脚本）。布局节奏、视觉重心、组件状态仍需人工看。
+核对 `DESIGN.md` §11 检查清单逐条过。自检：以本文件所在目录为基准运行 `node check.mjs <目录或文件> --json`（只读静态启发式，扫硬编码色值/非标间距/小字号/非 ZTOCC 组件库依赖；`install.sh` 会把脚本随 `ztocc-design` 技能一起装）。布局节奏、视觉重心、组件状态仍需人工看。
