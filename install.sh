@@ -8,7 +8,7 @@
 #
 # 可用环境变量：
 #   OCR_AGENT=cher|uier      要装的 agent（默认 cher）
-#   VERSION=1.1.0        指定版本（默认取该 agent 的最新版）
+#   VERSION=1.1.1        指定版本（默认取该 agent 的最新版）
 #   MIRROR=jsdelivr|gitmirror|ghfast|github   强制使用某个下载源
 #   NPM_REGISTRY=...     覆盖 npm 源（默认 npmmirror）
 #   CLI="npx oh-my-opencode-slim"             换用 npx 而不是 bunx（不设则 bunx 优先、自动回退 npx）
@@ -19,8 +19,8 @@ set -euo pipefail
 
 OCR_AGENT="${OCR_AGENT:-cher}"
 case "$OCR_AGENT" in
-  cher) ID="cher/cher"; LATEST="1.1.0" ;;
-  uier) ID="cher/uier"; LATEST="1.1.0" ;;
+  cher) ID="cher/cher"; LATEST="1.1.1" ;;
+  uier) ID="cher/uier"; LATEST="1.1.1" ;;
   *) echo "未知的 OCR_AGENT：${OCR_AGENT}（可选 cher、uier）" >&2; exit 1 ;;
 esac
 VERSION="${VERSION:-$LATEST}"

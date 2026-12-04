@@ -11,7 +11,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.1.0` · `uier 1.1.0`
+当前版本：`cher 1.1.1` · `uier 1.1.1`
 
 ---
 
@@ -19,7 +19,17 @@
 
 > 还没安装？先看[怎么安装](#二怎么安装)。装好后，直接把下面的话发给主 agent。
 
-它会自动判断项目是**官网 / 后台管理 / 移动端小程序**，不需要你先报产品端。后台管理再分鲸天和客户门户两端，只用于挑组件，不算两种风格。
+它会自动判断项目是**官网 / 后台管理 / 移动端小程序**，不需要你先报产品端。后台管理再分鲸天和客户门户两端，只用于挑组件，不算两种风格。判断错了就直接说「按小程序规范 / 按鲸天后台规范 / 按客户门户规范 / 按官网规范」，你说的优先。
+
+### 0. 产品经理快速上手（不懂代码也能用）
+
+| 我想做什么 | 对 AI 说什么 | AI 会做什么 |
+|---|---|---|
+| 改页面的按钮、表格、筛选 | 用 uier 改【页面名】的【区域】，【要什么效果】 | 改代码 → 浏览器自检 → 交报告 |
+| 验收研发刚改完的页面 | 用 uier 校验【页面名】 | 打开真实页面量布局、走交互 → 交报告 |
+| 合并前查问题 | 用 cher 审这次改动 | 审代码和 UI 逻辑 → 列缺陷和建议 |
+
+**不需要懂：** Git、分支、提交、命令行。**只要说清：** 哪个页面、哪块区域、要什么效果。说不清区域时，直接描述你看到的样子，例如「列表上方那排搜索框」。
 
 ### 1. 改界面
 
@@ -68,11 +78,28 @@
 
 ### 记住五件事
 
-1. **不用先报产品端。** 它从项目文件和页面结构自动判断三种风格；判断不了会写明假设。
+1. **不用先报产品端。** 它从项目文件和页面结构自动判断三种风格；判断不了会写明假设。你明确指定的风格优先于自动判断。
 2. **`uier` 点名才启动。** 默认只审查；明确说「设计 / 改 / 新增」才写代码。
 3. **`cher` 只读。** 它审代码里的 UI 逻辑，但不打开浏览器；真实渲染看 `uier` 自检。
 4. **项目不是 ZTOCC 时，规范只作参考。** 按项目自身的设计给建议，不把 ZTOCC 色值判成缺陷。
 5. **模型看不了图时，DOM 仍可验。** 只有依赖截图的结论会标「未验证」。
+
+### 拿到结果后怎么验收
+
+AI 交的是「初稿 + 证据」，产品经理做终审。
+
+**`uier` 改完界面后：**
+
+- [ ] 自己打开页面，看表头、按钮、图标是否和同类页面一致
+- [ ] 点一遍关键操作：筛选、分页、弹窗开关
+- [ ] 手机宽度（375px）下看有没有溢出、遮挡
+- [ ] 报告里标「未验证」的项，人工再看一遍
+
+**`cher` 审完代码后：**
+
+- [ ] 有「严重」或「高」级别缺陷，就先别合并
+- [ ] 「规格缺口」里的业务规则，由你确认或补上规格
+- [ ] 「影响面」里有你没预期的改动，找研发问清楚
 
 ---
 
@@ -140,7 +167,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.1.0.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.1.1.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -152,7 +179,7 @@ bunx oh-my-opencode-slim marketplace enable cher/cher --user
 | 变量 | 作用 |
 |---|---|
 | `OCR_AGENT=cher\|uier` | 装哪个 agent，默认 `cher` |
-| `VERSION=1.1.0` | 指定版本，默认取该 agent 最新版 |
+| `VERSION=1.1.1` | 指定版本，默认取该 agent 最新版 |
 | `MIRROR=jsdelivr\|github\|gitmirror\|ghfast` | 强制某个下载源 |
 | `NPM_REGISTRY=...` | 覆盖 npm 源，默认 `registry.npmmirror.com` |
 | `CLI="npx oh-my-opencode-slim"` | 换用指定 CLI |
@@ -178,6 +205,12 @@ TUI 里 `/reload`，或 `opencode api post /api/location/reload`；后台服务�
 
 **模型看不了图？**
 DOM 度量和交互仍可验证；只有依赖截图的结论会标「未验证」。需要判图时换支持图像输入的会话模型。
+
+**风格判断错了怎么办？**
+直接指定目标端，你说的优先于自动判断：「按小程序规范改下单页」「按鲸天后台规范审表格」「按官网规范校验首页」。
+
+**为什么 `uier` 不自动触发？**
+浏览器自检慢，研发一个分支可能提交十几次，每次都跑会拖慢节奏。验收是关键节点的事：研发说「改完了」、合并前、修完 P1 回归时，点名 `uier` 即可。
 
 **安装提示同名技能或符号链接？**
 包可能已经启用，但 `ztocc-design` 没有写入。先处理同名目录或链接，再重跑。
@@ -287,7 +320,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.1.0.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.1.1.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -486,7 +519,7 @@ flowchart LR
   "manifest": {
     "id": "cher/cher",
     "agentName": "cher",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "model": { "source": "session" },
     "tools": ["read", "glob", "grep", "bash"],
     "prompt": "..."
@@ -527,7 +560,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.1.0`、`uier 1.1.0`。
+当前：`cher 1.1.1`、`uier 1.1.1`。
 
 ### 跑测试
 
@@ -548,6 +581,17 @@ python3 -B -m unittest discover -s tests -v
 3. 需要完整资料时更新 `design/ztocc/`；
 4. 跑测试，再重装 `uier` 生成新的 `ztocc-design`。
 
+### 规范更新时的同步清单
+
+| 改了什么 | 同步到哪里 | 验证 |
+|---|---|---|
+| 颜色、字号、尺寸 | `DESIGN.md` bundle 块 → 新版本 `packages/uier/<version>.json` | `python3 -B -m unittest discover -s tests -p test_manifests.py -v` |
+| 组件落地结构 | `design/ztocc/recipes/` + `uier` 提示词「组件配方」一节 | 同上，再人工核对两处一致 |
+| 新端或新组件 | `design/ztocc/DESIGN.md`、`ztocc-tokens.json` | `node design/ztocc/check.mjs <目录>` |
+| 审查判据 | 新版本 `packages/cher/<version>.json` | 全量测试 |
+
+原则：已发布的版本文件不改，改动一律进新版本号；改完升 `install.sh` 的 `LATEST`，推送后本地重跑 `./install.sh`。
+
 ---
 
 ## 九、目录结构
@@ -564,13 +608,15 @@ pmskill/
 │   │   ├── 1.0.4.json           # 上一版
 │   │   ├── 1.0.5.json           # 上一版
 │   │   ├── 1.0.6.json           # 上一版
-│   │   └── 1.1.0.json           # 当前
+│   │   ├── 1.1.0.json           # 上一版
+│   │   └── 1.1.1.json           # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
-│       └── 1.1.0.json           # 当前
+│       ├── 1.1.0.json           # 上一版
+│       └── 1.1.1.json           # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/
