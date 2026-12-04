@@ -104,6 +104,22 @@ class ManifestTests(unittest.TestCase):
             self.assertIn(item, bundle)
         self.assertNotIn('先选产品', bundle)
 
+    def test_uier_can_implement(self):
+        manifest = latest('uier')
+        for tool in ('write', 'edit'):
+            self.assertIn(tool, manifest['tools'], f'uier 实现界面缺少 {tool} 工具')
+        prompt = manifest['prompt']
+        for item in ('设计', '实现', '自检', '分页', '图标', '组件'):
+            self.assertIn(item, prompt, f'uier 提示词缺少 {item}')
+        routes = ' '.join(manifest['routing']['delegateWhen']).lower()
+        self.assertIn('design', routes)
+        self.assertIn('modify', routes)
+
+    def test_cher_reviews_ui_logic(self):
+        prompt = latest('cher')['prompt']
+        for item in ('UI 逻辑', '分页', '状态', '图标', '组件'):
+            self.assertIn(item, prompt, f'cher 提示词缺少 UI 逻辑检查：{item}')
+
     def test_weight_field_not_int(self):
         prompt = latest('cher')['prompt']
         self.assertRegex(prompt, r'\| C6 \| 重量字段不得用 (?:int|整数)')

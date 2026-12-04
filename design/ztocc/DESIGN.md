@@ -840,3 +840,9 @@ Before finalizing, verify every visible color, radius and spacing against DESIGN
 - [ ] 图标与文字间距 4–8px，图标 12/13/14/18px
 
 > 可选自检：以本文件所在目录为基准运行 `node check.mjs <目录或文件>`（只读静态启发式；marketplace 只分发速查，不含脚本）。清单不依赖未移植路径，证据可凭页面/组件重新采。
+
+---
+
+## 12. 实现配方
+
+组件结构、分页、图标、弹窗的落地代码见 [`recipes/`](recipes/)。规则只说明「应该长什么样」，实现时按配方补 DOM/模板和事件，不要只覆盖颜色。
