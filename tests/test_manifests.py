@@ -92,6 +92,11 @@ class ManifestTests(unittest.TestCase):
         self.assertIn('非 ZTOCC', bundle)
         self.assertIn('项目自身', bundle)
 
+    def test_weight_field_not_int(self):
+        prompt = latest('cher')['prompt']
+        self.assertRegex(prompt, r'\| C6 \| 重量字段不得用 (?:int|整数)')
+        self.assertIn('41 条', prompt)
+
     def test_invariant_count(self):
         prompt = latest('cher')['prompt']
         rows = re.findall(r'^\| ([A-I]\d+) \|', prompt, re.M)
