@@ -369,6 +369,16 @@ class InstallTest(unittest.TestCase):
         self.assertNotEqual(self.install(version=previous_version("uier"), agent="uier").returncode, 0)
         self.assertEqual(self.design_skill().read_text(), before)
 
+    def test_version_path_traversal_rejected(self):
+        # VERSION 直接拼进路径：不带校验时可用 ../ 读到仓库外的任意 JSON 并当作 bundle 安装
+        outside = self.tmp / "evil.json"
+        outside.write_text(json.dumps({"manifest": {"id": "cher/cher", "version": LATEST["cher"], "prompt": "pwned"}}))
+        result = self.install(version="../../evil")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("版本号", result.stderr)
+        self.assertIsNone(self.installed_version())
+        self.assertFalse(outside.read_text().count("pwned") == 0, "文件本身不变，只是不该被读取")
+
     def test_malformed_marker_fails_before_registry(self):
         self.preinstall_skills()
         self.rewrite_bundle("uier", LATEST["uier"], lambda m: m.update(prompt=m["prompt"].replace("<!-- bundle:end -->", "")))

@@ -76,6 +76,40 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('banned-blue', 2)])
 
+    def test_selector_on_own_line_keeps_context(self):
+        # `{` 独占一行时，上一条选择器不能带到新规则上（否则 .spinner 的豁免会漏掉 .bad）
+        self.write('sel.css', '.spinner {\n  color: red;\n}\n.bad\n{\n  stroke: 1px;\n}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['rule'] for f in data['findings']]), (1, ['icon-stroke']), proc.stdout)
+
+    def test_inline_block_comment_is_ignored(self):
+        # 注释里的旧值不是代码
+        self.write('c1.css', '.card { color: #00BEBE; } /* 旧值 #409EFF */\n')
+        self.assertEqual(report(str(self.dir))[1]['total'], 0)
+
+    def test_code_after_inline_block_comment_is_scanned(self):
+        # 注释在行首时，后面的真代码仍要扫
+        self.write('c2.css', '/* 注释 */ .a { color: #409EFF; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([f['rule'] for f in data['findings']], ['banned-blue'], proc.stdout)
+
+    def test_line_comment_is_ignored(self):
+        # SCSS 行内 // 注释；url(http://) 里的 // 不能被误切
+        self.write('c3.css', '.a { color: #00BEBE; } // 旧 #409EFF\n.b { background: url(http://x/y.png); }\n')
+        self.assertEqual(report(str(self.dir))[1]['total'], 0)
+
+    def test_card_shadow_across_lines(self):
+        # .el-card 与 box-shadow 不在同一行是最常见写法
+        self.write('card.css', '.el-card {\n  background: #fff;\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);\n}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([f['rule'] for f in data['findings']], ['card-shadow'], proc.stdout)
+
+    def test_multi_value_transition_takes_longest(self):
+        # 多值 transition 只看第一个会漏掉真正慢的那个
+        self.write('multi.css', '.a { transition: color 0.2s, transform 500ms; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([f['rule'] for f in data['findings']], ['slow-motion'], proc.stdout)
+
     def test_missing_target_exits_2(self):
         proc = run(str(self.dir / 'nope.css'))
         self.assertEqual(proc.returncode, 2)

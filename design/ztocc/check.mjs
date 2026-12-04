@@ -67,9 +67,10 @@ const RULES = [
     id: "odd-spacing",
     level: "⚠️",
     title: "间距非 4 的倍数",
-    test: (line) => {
+    test: (line, sel, raw) => {
       // 官方既定值豁免：行内带 official 标记的数值来自 ztocc-phecda-web，不改
-      if (/official/i.test(line)) return null;
+      // 标记写在注释里，所以看未剥注释的原始行
+      if (/official/i.test(raw || "")) return null;
       const m = line.match(/\b(?:padding|margin|gap|row-gap|column-gap)\b[^:]*:\s*([^;]+)/i);
       if (!m) return null;
       const vals = [...m[1].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((x) => parseFloat(x[1]));
@@ -81,11 +82,15 @@ const RULES = [
     id: "card-shadow",
     level: "⚠️",
     title: "卡片使用阴影分层",
-    test: (line) =>
-      /\.(?:el-)?card[\s\S]{0,80}box-shadow\s*:\s*(?!none)(?!0\s+0\s+0)/i.test(line) ||
-      (/box-shadow\s*:\s*(?!none)(?!0 0 0)/i.test(line) && /card/i.test(line))
-        ? "后台卡片应以 1px 描边分层，阴影只留给浮层（DESIGN.md §6）"
-        : null,
+    test: (line, sel) => {
+      const m = line.match(/box-shadow\s*:\s*([^;}]+)/i);
+      if (!m) return null;
+      const value = m[1].trim();
+      // none、以及 0 0 0 … 这类零阴影属复位写法，不算分层
+      if (/^none\b/i.test(value) || /^0(?:px)?\s+0(?:px)?\s+0(?:px)?\b/i.test(value)) return null;
+      if (!/\.(?:el-)?card\b/i.test(line + " " + sel)) return null;
+      return "后台卡片应以 1px 描边分层，阴影只留给浮层（DESIGN.md §6）";
+    },
   },
   {
     id: "board-color-leak",
@@ -101,10 +106,10 @@ const RULES = [
     level: "⚠️",
     title: "过渡时长超过 400ms",
     test: (line) => {
-      const m = line.match(/transition[^:]*:\s*[^;]*?(\d*\.?\d+)(ms|s)\b/i) || line.match(/animation-duration\s*:\s*(\d*\.?\d+)(ms|s)\b/i);
+      const m = line.match(/transition[^:]*:\s*([^;}]+)/i) || line.match(/animation-duration\s*:\s*([^;}]+)/i);
       if (!m) return null;
-      const ms = m[2].toLowerCase() === "ms" ? parseFloat(m[1]) : parseFloat(m[1]) * 1000;
-      return ms > 400 ? `${ms}ms 超过 400ms 上限（DESIGN.md §7）` : null;
+      const longest = longestMs(m[1]);
+      return longest !== null && longest > 400 ? `${longest}ms 超过 400ms 上限（DESIGN.md §7）` : null;
     },
   },
   {
@@ -157,10 +162,10 @@ const RULES = [
     level: "⚠️",
     title: "过渡时长低于 150ms",
     test: (line) => {
-      const m = line.match(/transition[^:]*:[^;]*?([\d.]+)(ms|s)\b/i);
+      const m = line.match(/transition[^:]*:\s*([^;}]+)/i);
       if (!m) return null;
-      const ms = m[2].toLowerCase() === "ms" ? parseFloat(m[1]) : parseFloat(m[1]) * 1000;
-      return ms > 0 && ms < 150
+      const ms = longestMs(m[1]);
+      return ms !== null && ms > 0 && ms < 150
         ? `${ms}ms 低于 150ms，与输入框 0.2s 不同步（现网按钮 0.1s 即 D20，DESIGN.md §7.1）`
         : null;
     },
@@ -214,12 +219,68 @@ if (!files.length) abort(`${target} 下没有可扫描的文件（${[...EXTS].jo
 const findings = [];
 let scanned = 0;
 
-/** 注释行与本体系 token 定义行不参与判定，避免自伤 */
-function isNoise(line, inBlock) {
+/**
+ * 剥注释时用等长空白替代，保持列与行不变，行号不漂。
+ * 状态跨行：块注释可能延续到下一行，逐字符扫描才能正确处理。
+ */
+function stripComment(line, inBlock) {
+  let out = "";
+  let i = 0;
+  let block = inBlock;
+  while (i < line.length) {
+    if (block) {
+      const end = line.indexOf("*/", i);
+      if (end === -1) return { text: out + " ".repeat(line.length - i), inBlock: true };
+      out += " ".repeat(end + 2 - i);
+      i = end + 2;
+      block = false;
+    } else {
+      const open = line.indexOf("/*", i);
+      const lineComment = line.indexOf("//", i);
+      // url(http://...) 里的 // 不是注释：前面紧邻 ':' 时跳过
+      const isUrl = lineComment !== -1 && line[lineComment - 1] === ":";
+      const cut = lineComment !== -1 && !isUrl && (open === -1 || lineComment < open) ? lineComment : open;
+      if (cut === -1) return { text: out + line.slice(i), inBlock: false };
+      out += line.slice(i, cut);
+      if (cut === open) {
+        const end = line.indexOf("*/", cut + 2);
+        if (end === -1) return { text: out + " ".repeat(line.length - cut), inBlock: true };
+        out += " ".repeat(end + 2 - cut);
+        i = end + 2;
+      } else {
+        return { text: out, inBlock: false };
+      }
+    }
+  }
+  return { text: out, inBlock: block };
+}
+
+/** 选择器上下文：允许 `.bad` 与 `{` 分行，也允许 `.a,` 跨行。 */
+function nextSelector(line, ctx) {
   const t = line.trim();
+  if (!t) return ctx;
+  if (t.includes("{")) {
+    const before = t.split("{")[0].trim();
+    // `.bad` 独占一行时，上一行的待定选择器才是本条规则的选择器
+    return { sel: before || ctx.pending || ctx.sel, pending: "" };
+  }
+  // 不含 { : ; } 的行多半是选择器首行，记下来等下一行的 {
+  if (!/[{}:;]/.test(t)) return { sel: ctx.sel, pending: ctx.pending ? `${ctx.pending} ${t}` : t };
+  return { sel: ctx.sel, pending: "" };
+}
+
+/** 多值 transition 取最长时长，只看第一个会漏掉真正慢的那个。 */
+function longestMs(value) {
+  const all = [...value.matchAll(/(\d*\.?\d+)\s*(ms|s)\b/gi)].map((m) =>
+    m[2].toLowerCase() === "ms" ? parseFloat(m[1]) : parseFloat(m[1]) * 1000
+  );
+  return all.length ? Math.max(...all) : null;
+}
+
+/** 剥掉注释后：空行与本体系 token 定义行不参与判定，避免自伤 */
+function isNoise(code) {
+  const t = code.trim();
   if (!t) return true;
-  if (inBlock) return true;
-  if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return true;
   if (/^--(?:color-)?(?:ztocc|el)-[a-z0-9-]+\s*:/i.test(t)) return true; // token 声明处（含 --color-ztocc-* 前缀）
   return false;
 }
@@ -228,18 +289,16 @@ for (const file of files) {
   const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
   scanned++;
   const lines = text.split(/\r?\n/);
-  let inBlock = false;
-  let sel = ""; // 当前选择器上下文，供跨行规则判断
+  let inBlock = false; // 跨行块注释
+  let ctx = { sel: "", pending: "" }; // 选择器上下文，供跨行规则判断
   lines.forEach((line, i) => {
-    const opens = (line.match(/\/\*/g) || []).length;
-    const closes = (line.match(/\*\//g) || []).length;
-    const wasBlock = inBlock;
-    if (opens > closes) inBlock = true;
-    else if (closes > opens) inBlock = false;
-    if (isNoise(line, wasBlock && opens === 0)) return;
-    if (line.includes("{")) sel = line.split("{")[0].trim() || sel;
+    const stripped = stripComment(line, inBlock);
+    inBlock = stripped.inBlock;
+    const code = stripped.text;
+    if (isNoise(code)) return;
+    ctx = nextSelector(code, ctx);
     for (const rule of RULES) {
-      const msg = rule.test(line, sel);
+      const msg = rule.test(code, ctx.sel, line);
       if (msg) {
         findings.push({
           file: relative(process.cwd(), file),
