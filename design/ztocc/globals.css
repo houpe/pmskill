@@ -1,0 +1,454 @@
+/* ==========================================================================
+   ZTOCC / 中通冷链 — Design Tokens
+   来源：ztocc.com · my.ztocc.com · jt.ztocc.com 实测（2026-12-04）
+   验证：DESIGN.md §2–§7
+   用法：
+     A. Tailwind v4 项目      → 直接 @import 本文件，用 bg-brand / text-ink 等
+     B. Element UI/Plus 项目  → 只取 :root 里 --el-* 段，覆盖默认蓝
+     C. 纯 CSS / Bootstrap   → 用 --ztocc-* 段
+   ========================================================================== */
+
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ── 1. 品牌与中性 token（唯一真值） ───────────────────────────────── */
+:root {
+  /* 品牌青：三站实测 #00BEBE / #00B9B9 / #01BEBE 收敛为一个 */
+  --ztocc-brand: #00BEBE;
+  /* 官方色阶（reference-official-framework/tokens.css，取自 ztocc-phecda-web）
+     注意方向：hover 是「变浅」（#4ED5CC），不是变深 —— 与常见直觉相反 */
+  --ztocc-color-2: #24C7C2;
+  --ztocc-color-3: #AFF1E8;
+  --ztocc-color-4: #7CE3D9;
+  --ztocc-color-5: #4ED5CC;
+  --ztocc-color-6: #E8FFFB;
+  --ztocc-color-7: #00999E;
+  --ztocc-color-8: #007A83;
+  --ztocc-color-9: #005D68;
+  --ztocc-color-10: #00424D;
+  --ztocc-brand-hover: #4ED5CC;   /* = color-5，官方主按钮 hover */
+  --ztocc-dark-2: #00999E;        /* = color-7，官方 dark-2 色阶（色阶值；按钮 active 回品牌青，不用此值） */
+  --ztocc-brand-tint: #E8FFFB;    /* = color-6，官方 light-9 */
+  --ztocc-brand-ink: #1F2D3D;     /* 官方侧栏底；线上 jt 实测为 #00263C，见 D9 */
+  --ztocc-brand-deep: #004B64;    /* 官网底部查询条 */
+  /* 表头底：官方 token 名为 --ztocc-table-header-bg 且值 rgba(216,236,236)，
+     但线上实际渲染是 #FAFAFA（D8）。这里取实际渲染值，并把下面 .el-table th
+     改成引用本变量，避免再出现"改了没反应"。 */
+  --ztocc-table-header: #FAFAFA;
+
+  /* 表面 */
+  --ztocc-canvas: #F3F9FE;      /* 业务页面底（首选） */
+  --ztocc-canvas-alt: #F2F3F5;  /* 纯表单页底（次选，勿同屏混用） */
+  --ztocc-card: #FFFFFF;
+
+  /* 文字 */
+  --ztocc-text: #303133;
+  --ztocc-text-regular: rgba(0, 0, 0, 0.8);   /* JT 实测覆写，非 Element 默认 #606266 */
+  --ztocc-text-secondary: #909399;
+  --ztocc-text-placeholder: #A8ABB2;
+  --ztocc-on-brand: #FFFFFF;
+
+  /* 描边 */
+  --ztocc-border: #DCDFE6;
+  --ztocc-border-light: #E4E7ED;
+  --ztocc-border-lighter: #EBEEF5;
+  --ztocc-border-extra-light: #F2F6FC;
+
+  /* 灰阶（官方 ztocc-grey-*；全部 rgba，无 hex；官方跳过 grey-8） */
+  --ztocc-grey: rgba(0, 0, 0, 0.4);
+  --ztocc-grey-1: rgba(0, 0, 0, 0.02);
+  --ztocc-grey-2: rgba(0, 0, 0, 0.08);
+  --ztocc-grey-3: rgba(0, 0, 0, 0.2);
+  --ztocc-grey-4: rgba(0, 0, 0, 0.3);
+  --ztocc-grey-5: rgba(0, 0, 0, 0.5);
+  --ztocc-grey-6: rgba(0, 0, 0, 0.6);
+  --ztocc-grey-7: rgba(0, 0, 0, 0.7);
+  --ztocc-grey-9: rgba(0, 0, 0, 0.9);
+
+  /* 语义（官方 ztocc-phecda-web 值，与 Element 默认不同） */
+  --ztocc-red: #F00000;
+  --ztocc-orange: #FF7300;
+  --ztocc-yellow: #FFDE00;
+  --ztocc-green: #00B90B;
+  --ztocc-sea-blue: #0092FF;
+  --ztocc-success: #00B90B;  /* 官方 el-tag--success 用色，非 Element #67C23A */
+  --ztocc-warning: #E6A23C;
+  --ztocc-danger: #F56C6C;
+  --ztocc-info: #909399;
+
+  /* 看板专用高饱和（只许出现在看板/告警组件内） */
+  --ztocc-board-ok: #07C007;
+  --ztocc-board-ok-tint: #CFF3D8;
+  --ztocc-board-warn: #FF932E;
+  --ztocc-board-alarm: #FF0000;
+
+  /* 尺寸与形状 */
+  --ztocc-radius: 4px;
+  --ztocc-radius-sm: 2px;
+  --ztocc-radius-card: 8px;
+  --ztocc-radius-pill: 20px;
+  --ztocc-h-control: 32px;
+  --ztocc-h-control-lg: 40px;
+  --ztocc-h-control-sm: 24px;
+  --ztocc-h-header: 56px;
+  --ztocc-w-sidebar: 220px;
+  --ztocc-container: 1280px;
+
+  /* 动效 */
+  --ztocc-duration: 0.3s;
+  --ztocc-duration-fast: 0.2s;
+  --ztocc-ease: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --ztocc-ease-fast: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* 字体 */
+  --ztocc-font: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+  --ztocc-font-mono: "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+/* ── 2. Element UI / Element Plus 覆写（修掉默认蓝及其色阶） ────────── */
+/* 现有 my.ztocc.com 只改了 --el-color-primary，light-3/5/7/8/9 仍是
+   #79BBFF/#A0CFFF/#C6E2FF/#D9ECFF/#ECF5FF，导致 hover 与浅底跳蓝。
+   下面整组重算，直接替换原 :root 段即可。 */
+:root {
+  --el-color-primary: #00BEBE;
+  --el-color-primary-rgb: 0, 190, 190;
+  /* 官方色阶映射（tokens.css）：light-3=color-5 / light-5=color-4 /
+     light-7=color-3 / light-8=#D7F8F4（官方唯一硬编码）/ light-9=color-6 */
+  --el-color-primary-light-3: #4ED5CC;
+  --el-color-primary-light-5: #7CE3D9;
+  --el-color-primary-light-7: #AFF1E8;
+  --el-color-primary-light-8: #D7F8F4;
+  --el-color-primary-light-9: #E8FFFB;
+  --el-color-primary-dark-2: #00999E;
+
+  --el-color-success: #67C23A;
+  --el-color-warning: #E6A23C;
+  --el-color-danger: #F56C6C;
+  --el-color-error: #F56C6C;
+  --el-color-info: #909399;
+
+  --el-text-color-primary: #303133;
+  --el-text-color-regular: rgba(0, 0, 0, 0.8);
+  --el-text-color-secondary: #909399;
+  --el-text-color-placeholder: #A8ABB2;
+
+  --el-border-color: #DCDFE6;
+  --el-border-color-light: #E4E7ED;
+  --el-border-color-lighter: #EBEEF5;
+  --el-border-color-extra-light: #F2F6FC;
+  --el-border-color-dark: #D4D7DE;
+  --el-border-color-darker: #CDD0D6;
+
+  --el-bg-color: #FFFFFF;
+  --el-bg-color-page: #F3F9FE;
+  --el-fill-color-light: #F5F7FA;
+  --el-fill-color-lighter: #FAFAFA;   /* 官方 token，表头底 */
+
+  --el-border-radius-base: 4px;
+  --el-border-radius-small: 2px;
+  --el-border-radius-round: 20px;
+
+  --el-font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+  --el-font-size-base: 14px;
+  --el-font-size-small: 13px;
+  --el-font-size-extra-small: 12px;
+  --el-font-size-medium: 16px;
+  --el-font-size-large: 18px;
+  --el-font-size-extra-large: 20px;
+
+  --el-component-size: 32px;
+  --el-component-size-large: 40px;
+  --el-component-size-small: 24px;
+
+  --el-transition-duration: 0.3s;
+  --el-transition-duration-fast: 0.2s;
+  --el-transition-function-ease-in-out-bezier: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --el-transition-function-fast-bezier: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ── 3. 组件基线（Element 未覆盖到的细节） ─────────────────────────── */
+/* 官方 phecda-web 语义：hover 变浅（color-5），active 回品牌青（color-7 只是色阶，
+   不是按钮按压色）。 */
+.el-button--primary {
+  --el-button-bg-color: var(--ztocc-brand);
+  --el-button-border-color: var(--ztocc-brand);
+  --el-button-hover-bg-color: var(--ztocc-brand-hover);
+  --el-button-hover-border-color: var(--ztocc-brand-hover);
+  --el-button-active-bg-color: var(--ztocc-brand);
+  --el-button-active-border-color: var(--ztocc-brand);
+}
+
+/* 仅 jt 普通业务组件用的 el-table（灰表头 40px/600）。
+   my 门户是 el-table-v2 虚拟表格（白表头 39px/700），不继承本组规则，见 DESIGN.md §4.4 注3。 */
+.el-table th.el-table__cell {
+  background-color: #FAFAFA;
+  color: rgba(0, 0, 0, 0.8);
+  font-weight: 600;
+  text-align: center;
+}
+.el-table td.el-table__cell {
+  padding: 8px 0;
+  line-height: 20px;
+  border-bottom-color: #EBEEF5;
+}
+/* 分页当前页：D4 收敛为品牌青（现网 #06B0B0 是偏差，不回流） */
+.el-pager li.is-active {
+  background-color: var(--ztocc-brand);
+  border-radius: 2px;
+  min-width: 32px;
+}
+.el-table td.el-table__cell {
+  border-bottom: 1px solid var(--ztocc-border-lighter);
+  color: var(--ztocc-text-regular);
+}
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background-color: var(--ztocc-canvas);
+}
+
+.el-card {
+  border: 1px solid var(--ztocc-border-lighter);
+  border-radius: var(--ztocc-radius-card);
+  box-shadow: none; /* 后台卡片不用阴影分层 */
+}
+
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--ztocc-brand) inset;
+}
+
+/* 中台外壳 */
+.ztocc-shell-header {
+  height: var(--ztocc-h-header);
+  background: var(--ztocc-brand);
+  color: var(--ztocc-on-brand);
+}
+.ztocc-shell-sidebar {
+  width: var(--ztocc-w-sidebar);
+  background: var(--ztocc-brand-ink);
+  color: rgba(255, 255, 255, 0.85);
+}
+.ztocc-shell-sidebar .is-active {
+  background: rgba(0, 190, 190, 0.12);
+  border-left: 3px solid var(--ztocc-brand);
+}
+
+/* ── 4. Tailwind v4 主题映射 ──────────────────────────────────────── */
+@theme inline {
+  --color-brand: var(--ztocc-brand);
+  --color-brand-hover: var(--ztocc-brand-hover);
+  --color-dark-2: var(--ztocc-dark-2);
+  --color-brand-tint: var(--ztocc-brand-tint);
+  --color-ink: var(--ztocc-brand-ink);
+  --color-deep: var(--ztocc-brand-deep);
+
+  --color-canvas: var(--ztocc-canvas);
+  --color-canvas-alt: var(--ztocc-canvas-alt);
+  --color-card: var(--ztocc-card);
+
+  --color-fg: var(--ztocc-text);
+  --color-fg-regular: var(--ztocc-text-regular);
+  --color-fg-secondary: var(--ztocc-text-secondary);
+  --color-fg-placeholder: var(--ztocc-text-placeholder);
+
+  --color-line: var(--ztocc-border);
+  --color-line-light: var(--ztocc-border-light);
+  --color-line-lighter: var(--ztocc-border-lighter);
+
+  --color-success: var(--ztocc-success);
+  --color-warning: var(--ztocc-warning);
+  --color-danger: var(--ztocc-danger);
+  --color-info: var(--ztocc-info);
+
+  --radius-sm: var(--ztocc-radius-sm);
+  --radius-DEFAULT: var(--ztocc-radius);
+  --radius-card: var(--ztocc-radius-card);
+  --radius-pill: var(--ztocc-radius-pill);
+
+  --font-sans: var(--ztocc-font);
+  --font-mono: var(--ztocc-font-mono);
+
+  --ease-ztocc: var(--ztocc-ease);
+}
+
+/* ── 4b. 产品端实测别名（按产品端与组件命名，不覆盖全局 primary） ─────── */
+/* 这些是现网观测到的具体角色值，供 Tailwind 按端取用；不是全站主题。
+   例如 bg-ztocc-web-nav / bg-ztocc-jt-dialog-action / bg-ztocc-my-login-action。 */
+@theme {
+  /* ztocc.com/home */
+  --color-ztocc-web-nav: #00bebe;
+  --color-ztocc-web-footer: #00b9b9;
+  --spacing-ztocc-web-nav: 68px;
+
+  /* jt.ztocc.com/dashboard：过期会话提示弹窗 */
+  --color-ztocc-jt-dialog-action: #00b9b9;
+  --color-ztocc-jt-dialog-title: #303133;
+  --spacing-ztocc-jt-dialog-action: 32px;
+  --radius-ztocc-jt-dialog: 4px;
+
+  /* my.ztocc.com：账号登录 */
+  --color-ztocc-my-login-action: #00bebe;
+  --color-ztocc-my-login-tabs: #f0f2f5;
+  --color-ztocc-my-input-outline: #dcdfe6;
+  --spacing-ztocc-my-login-action: 40px;
+  --radius-ztocc-my-login-action: 100px;
+  --radius-ztocc-my-input: 20px;
+}
+
+/* ── 5. 深色模式 ──────────────────────────────────────────────────── */
+/* 三站均未实现深色模式；以下为推导值（未实采），仅用于可选暗色主题，不作为评审依据。 */
+.dark {
+  --ztocc-canvas: #0B1620;
+  --ztocc-card: #12212E;
+  --ztocc-text: #E5EAF0;
+  --ztocc-text-regular: #C2CBD6;
+  --ztocc-text-secondary: #8C97A3;
+  --ztocc-border: #263441;
+  --ztocc-border-lighter: #1E2C38;
+  --el-bg-color: #12212E;
+  --el-bg-color-page: #0B1620;
+  --el-text-color-primary: #E5EAF0;
+  --el-text-color-regular: #C2CBD6;
+  --el-border-color: #263441;
+}
+
+/* ── 链接：禁止浏览器默认蓝 + 下划线（D6 修复） ───────────────── */
+.ztocc-link,
+.el-table .cell div[style*="cursor"] {
+  color: var(--ztocc-brand);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ztocc-link:hover,
+.el-table .cell div[style*="cursor"]:hover {
+  color: var(--ztocc-brand-hover);
+  text-decoration: underline;
+}
+
+/* ── 输入框：边框走 inset 阴影，不用 border ─────────────────────── */
+.el-input__wrapper,
+.el-date-editor {
+  box-shadow: 0 0 0 1px #DCDFE6 inset;
+  border-radius: 4px;
+}
+.el-input__wrapper.is-focus,
+.el-date-editor.is-active {
+  box-shadow: 0 0 0 1px var(--ztocc-brand) inset;
+}
+
+/* ── 6. 官方公共布局类与标签态（照抄 ztocc-phecda-web，不要重写） ────── */
+.app-container {
+  padding: 16px;
+}
+
+.ztocc-page {
+  padding: 12px;
+  background-color: #fff;
+  border-radius: 8px;
+}
+
+.ztocc-page .el-button + .el-button {
+  margin-left: 16px;
+}
+
+.ztocc-list-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.ztocc-list-page .tableDivCom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.flex-right {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+}
+
+/* 表格：th 与 td 同为 40px */
+.el-table th.el-table__cell {
+  height: 40px;
+  background-color: var(--ztocc-table-header);
+  font-size: 14px;
+}
+
+.el-table td.el-table__cell {
+  height: 40px;
+  padding: 2px 0; /* official: ztocc-phecda-web 原值 */
+  font-size: 14px;
+}
+
+.el-table__empty-block {
+  min-height: 110px;
+}
+
+/* 标签四态：用官方色，不是 Element 默认 */
+.el-tag.el-tag--primary {
+  color: var(--ztocc-brand);
+  background: var(--ztocc-brand-tint);
+}
+
+.el-tag.el-tag--success {
+  color: var(--ztocc-green);
+  background: #eaffe8;
+}
+
+.el-tag.el-tag--warning {
+  color: var(--ztocc-orange);
+  background: #fff6e8;
+}
+
+.el-tag.el-tag--danger {
+  color: #f55c6c;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   加载态 / 动效 / 字距（DESIGN.md §7 §8.8 §8.10）
+   2026-12-04 补采，三处收敛：
+   1) 遮罩两套透明度（0.9 / 0.5）→ 统一 0.5        — D19
+   2) spinner 50 → 42                              — §8.8.2
+   3) 按钮 transition 0.1s 硬编码 → 走变量 150ms    — D20
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  --el-mask-color: rgba(255, 255, 255, 0.5);
+  --el-loading-fullscreen-spinner-size: 42px;
+  --ztocc-duration-fast: 150ms;
+  --ztocc-duration-base: 300ms;
+  --ztocc-duration-spin: 2000ms;
+  --ztocc-ease: cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.el-loading-mask {
+  background-color: var(--el-mask-color);
+}
+
+.el-loading-spinner .circular {
+  width: var(--el-loading-fullscreen-spinner-size);
+  height: var(--el-loading-fullscreen-spinner-size);
+}
+
+.el-loading-spinner .path {
+  stroke-width: 2;
+  stroke: var(--el-color-primary);
+  stroke-linecap: round;
+}
+
+.el-button {
+  transition: all var(--ztocc-duration-fast) ease;
+}
+
+.el-radio-button__inner {
+  transition: all var(--ztocc-duration-base) var(--ztocc-ease);
+}
+
+body {
+  letter-spacing: normal;
+}

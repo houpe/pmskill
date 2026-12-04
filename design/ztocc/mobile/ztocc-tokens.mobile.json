@@ -1,0 +1,470 @@
+{
+ "_meta": {
+  "source": "ztocc 小程序工程（uni-app）",
+  "collectedAt": "2026-12-04T22:46:24+08:00",
+  "method": "静态扫源码（scss + vue style 块），非运行时取样",
+  "scope": {
+   "vue": 104,
+   "scss": "src/uni.scss + src/assets/main.scss + src/styles/order.scss + components/uni-scss/*"
+  },
+  "designWidth": 750,
+  "unitRule": "1rpx = 0.5px（375pt 屏）；下文所有 px 均按此换算，非真机实测"
+ },
+ "platform": {
+  "framework": "uni-app（vue3 + vite + ts）",
+  "ui": "uni-ui（自研组件约 12–15 个，其余为 uni-ui 官方）",
+  "unit": "rpx",
+  "cssApproach": "手写 scss（unocss 已配置但零使用，见 M6）",
+  "safeArea": "env(safe-area-inset-*) 共 5 处使用"
+ },
+ "brand": {
+  "canonical": "#01BEBE",
+  "canonicalNote": "与客户门户根变量 --ztocc-color 一致；桌面框架目标仍是 #00BEBE，两端分别取值",
+  "liveMain": "#00B9B9",
+  "liveMainUsage": "142 处，占比最高，见 M1",
+  "split": {
+   "#00B9B9": {
+    "count": 142,
+    "where": "全局主力、uni.scss $uni-primary"
+   },
+   "#00BEBE": {
+    "count": 35,
+    "where": "propaganda/ 宣传页（index、join、joinUs、joinUsForm、waybillTrack）"
+   },
+   "#01BEBE": {
+    "count": 27,
+    "where": "createOrder/ 下单业务（electronicWaybill 等）"
+   },
+   "#00DDDD": {
+    "count": 25,
+    "where": "仅用于品牌渐变起点 linear-gradient(270deg, #00DDDD 0%, #00B9B9 100%)"
+   }
+  },
+  "gradient": "linear-gradient(270deg, #00DDDD 0%, #00B9B9 100%)",
+  "gradientNote": "右→左，起点亮青终点主色；PC 端无此渐变"
+ },
+ "color": {
+  "text": {
+   "primary": "rgba(0,0,0,0.8)",
+   "primaryNote": "uni.scss $black: rgba(#000, 0.8) —— 与 PC --ztocc-black 完全一致",
+   "secondary": "rgba(0,0,0,0.4)",
+   "secondaryNote": "uni.scss $black2，与 PC --ztocc-grey 一致",
+   "uniUiBase": "#303133",
+   "uniUiRegular": "#606266",
+   "uniUiSecondary": "#909399",
+   "uniUiPlaceholder": "#C0C4CC",
+   "hardcoded": {
+    "#333": 39,
+    "#999": 37,
+    "#666": 24,
+    "#000000": 81,
+    "#000": 20
+   },
+   "hardcodedNote": "#333/#999/#666 与 uni-ui 的 #303133/#909399/#606266 同值异写法；#000000+#000 共 101 处纯黑，PC 端正文约定是 rgba(0,0,0,.8)（M8）"
+  },
+  "semantic": {
+   "red": "#F00000",
+   "redUsage": 42,
+   "redNote": "= PC 官方 --ztocc-red，一致 ✅",
+   "redTint": "#F3332C",
+   "redTintUsage": 14,
+   "success": "#4CD964",
+   "successNote": "uni-ui 默认，**不是** ztocc 的 #00B90B（M2）",
+   "warning": "#F0AD4E",
+   "warningNote": "uni-ui 默认，不是 #FF7300",
+   "error": "#DD524D",
+   "errorNote": "uni-ui 默认，不是 #F00000",
+   "info": "#909399"
+  },
+  "bg": {
+   "page": "#F2F2F2",
+   "pageNote": "main.scss page{} 写死；PC 端四值之外又一个（M3）",
+   "card": "#FFFFFF",
+   "grey": "#F5F5F5",
+   "hover": "#F1F1F1",
+   "mask": "rgba(0,0,0,0.4)",
+   "maskNote": "PC 端弹窗遮罩是 rgba(0,0,0,.5)"
+  },
+  "border": {
+   "1": "#DCDFE6",
+   "2": "#E4E7ED",
+   "3": "#EBEEF5",
+   "4": "#F2F6FC",
+   "note": "四级与 PC 端 --ztocc-border 系列**完全一致** ✅ 这是两端唯一对齐得最干净的一组"
+  },
+  "legacy": {
+   "uniUiPrimary": "#2979FF",
+   "usage": 17,
+   "note": "uni-ui 默认蓝，theme.scss 与各组件 !default 里仍在，见 M2"
+  }
+ },
+ "typography": {
+  "unit": "rpx",
+  "ladder": [
+   {
+    "rpx": 20,
+    "px": 10,
+    "count": 26,
+    "role": "最小字（角标、辅助）"
+   },
+   {
+    "rpx": 22,
+    "px": 11,
+    "count": 5
+   },
+   {
+    "rpx": 24,
+    "px": 12,
+    "count": 129,
+    "role": "次要文字 / label / 标签"
+   },
+   {
+    "rpx": 26,
+    "px": 13,
+    "count": 18
+   },
+   {
+    "rpx": 28,
+    "px": 14,
+    "count": 169,
+    "role": "**正文默认**（与 PC 14px 对齐）"
+   },
+   {
+    "rpx": 30,
+    "px": 15,
+    "count": 11
+   },
+   {
+    "rpx": 32,
+    "px": 16,
+    "count": 78,
+    "role": "小标题 / 卡片标题"
+   },
+   {
+    "rpx": 34,
+    "px": 17,
+    "count": 5
+   },
+   {
+    "rpx": 36,
+    "px": 18,
+    "count": 54,
+    "role": "页面标题（与 PC 18px 弹窗标题对齐）"
+   },
+   {
+    "rpx": 40,
+    "px": 20,
+    "count": 4
+   },
+   {
+    "rpx": 48,
+    "px": 24,
+    "count": 1
+   },
+   {
+    "rpx": 64,
+    "px": 32,
+    "count": 4,
+    "role": "金额大字"
+   },
+   {
+    "rpx": 72,
+    "px": 36,
+    "count": 2
+   },
+   {
+    "rpx": 120,
+    "px": 60,
+    "count": 2,
+    "role": "核心数字（运费等）"
+   }
+  ],
+  "ladderNote": "**14 档，无收敛区间**（M4）。事实上的三档是 24/28/32rpx = 12/14/16px",
+  "fontWeight": {
+   "regular": 400,
+   "medium": 500,
+   "bold": 700,
+   "heavy": 800
+  },
+  "numberFont": "DIN Alternate-Bold",
+  "numberFontNote": "uni.scss $number；**PC 端没有数字专用字体**，这是移动端独有资产（金额、运单号用它）",
+  "lineHeight": [
+   {
+    "rpx": 40,
+    "px": 20,
+    "count": 27
+   },
+   {
+    "rpx": 56,
+    "px": 28,
+    "count": 40,
+    "role": "正文行高"
+   },
+   {
+    "rpx": 88,
+    "px": 44,
+    "count": 34,
+    "role": "按钮/大行"
+   }
+  ],
+  "fontFamily": "uni-app 默认（system-ui / -apple-system / PingFang SC），未自定义"
+ },
+ "spacing": {
+  "unit": "rpx",
+  "ladder": [
+   {
+    "rpx": 4,
+    "px": 2,
+    "count": 14
+   },
+   {
+    "rpx": 5,
+    "px": 2.5,
+    "count": 14
+   },
+   {
+    "rpx": 8,
+    "px": 4,
+    "count": 70
+   },
+   {
+    "rpx": 10,
+    "px": 5,
+    "count": 75
+   },
+   {
+    "rpx": 12,
+    "px": 6,
+    "count": 33
+   },
+   {
+    "rpx": 16,
+    "px": 8,
+    "count": 92,
+    "role": "卡片内边距"
+   },
+   {
+    "rpx": 20,
+    "px": 10,
+    "count": 83
+   },
+   {
+    "rpx": 24,
+    "px": 12,
+    "count": 121,
+    "role": "最常用间距"
+   },
+   {
+    "rpx": 30,
+    "px": 15,
+    "count": 30
+   },
+   {
+    "rpx": 32,
+    "px": 16,
+    "count": 85,
+    "role": "页面左右边距"
+   },
+   {
+    "rpx": 40,
+    "px": 20,
+    "count": 25
+   },
+   {
+    "rpx": 48,
+    "px": 24,
+    "count": 16
+   }
+  ],
+  "base": "4px（= 8rpx），除以 2 后与 PC 端 4/8 基数完全对齐 ✅",
+  "pagePadding": "32rpx（16px）左右"
+ },
+ "radius": {
+  "ladder": [
+   {
+    "rpx": 4,
+    "px": 2,
+    "count": 18
+   },
+   {
+    "rpx": 8,
+    "px": 4,
+    "count": 27,
+    "role": "与 PC 4px 对齐 ✅"
+   },
+   {
+    "rpx": 10,
+    "px": 5,
+    "count": 18
+   },
+   {
+    "rpx": 16,
+    "px": 8,
+    "count": 14
+   },
+   {
+    "rpx": 20,
+    "px": 10,
+    "count": 37,
+    "role": "卡片"
+   },
+   {
+    "rpx": 24,
+    "px": 12,
+    "count": 25,
+    "role": "大卡片"
+   },
+   {
+    "rpx": 32,
+    "px": 16,
+    "count": 17
+   },
+   {
+    "rpx": 44,
+    "px": 22,
+    "count": 29,
+    "role": "胶囊按钮（高度 88rpx 的一半）"
+   }
+  ],
+  "ladderNote": "8 档，最乱的一组（M5）；可用三档收敛：8rpx 小控件 / 20rpx 卡片 / 44rpx 胶囊"
+ },
+ "sizing": {
+  "unit": "rpx",
+  "controlHeight": [
+   {
+    "rpx": 88,
+    "px": 44,
+    "count": 126,
+    "role": "**主按钮**（= iOS 最小点击区 44pt）"
+   },
+   {
+    "rpx": 56,
+    "px": 28,
+    "count": 75,
+    "role": "标签 / 小输入"
+   },
+   {
+    "rpx": 48,
+    "px": 24,
+    "count": 36
+   },
+   {
+    "rpx": 80,
+    "px": 40,
+    "count": 19
+   },
+   {
+    "rpx": 76,
+    "px": 38,
+    "count": 18
+   },
+   {
+    "rpx": 52,
+    "px": 26,
+    "count": 21
+   }
+  ],
+  "iconSize": [
+   {
+    "rpx": 32,
+    "px": 16,
+    "count": 55,
+    "role": "行内图标"
+   },
+   {
+    "rpx": 40,
+    "px": 20,
+    "count": 43
+   },
+   {
+    "rpx": 36,
+    "px": 18,
+    "count": 23
+   }
+  ],
+  "tapTargetMin": "88rpx / 44px"
+ },
+ "knownDefects": [
+  {
+   "id": "M1",
+   "title": "主色按业务线分裂成四个青",
+   "severity": "高",
+   "detail": "#00B9B9 142 处（全局/uni.scss）、#00BEBE 35 处（propaganda 宣传页）、#01BEBE 27 处（createOrder 下单）、#00DDDD 25 处（仅渐变起点）。同一 App 里不同业务线各用一个青，跨页面跳转能看到色差。",
+   "fix": "统一 #01BEBE（与客户门户根变量 --ztocc-color 一致；桌面框架目标仍是 #00BEBE）；渐变改为 linear-gradient(270deg, #4ED5CC 0%, #01BEBE 100%)"
+  },
+  {
+   "id": "M2",
+   "title": "uni-ui 默认蓝没改透",
+   "severity": "高",
+   "detail": "components/uni-scss/theme.scss 的 $uni-primary: #2979ff、以及各 uni-ui 组件内 $uni-primary: #2979ff !default，全仓仍有 17 处直接引用；success #4CD964 / warning #F0AD4E / error #DD524D 也都是 uni-ui 默认，与 ztocc 的 #00B90B / #FF7300 / #F00000 三套不同。",
+   "fix": "改 theme.scss 五项：primary #01BEBE、success #00B90B、warning #FF7300、error #F00000、info #909399；同时确认 vite scss additionalData 注入顺序让 uni.scss 覆盖 !default"
+  },
+  {
+   "id": "M3",
+   "title": "页面底第五个值",
+   "severity": "中",
+   "detail": "main.scss page{background:#f2f2f2}；PC 端已存在 #F9F9F9 / #F3F9FE / #F0F2F5 / #F2F3F5 四值，移动端再加一个 #F2F2F2，全体系共五个页面底色。",
+   "fix": "移动端统一 #F5F5F5（与 uni-ui $uni-bg-color 一致）或直接对齐 PC 的 #F3F9FE"
+  },
+  {
+   "id": "M4",
+   "title": "字号 14 档无收敛",
+   "severity": "中",
+   "detail": "20/22/24/26/28/30/32/34/36/40/48/64/72/120rpx 全部在用，相邻两档只差 2rpx（1px），肉眼不可辨但维护成本高。",
+   "fix": "收敛五档：20(角标) / 24(次要) / 28(正文) / 32(小标题) / 36(页面标题) + 64/120 数字专用"
+  },
+  {
+   "id": "M5",
+   "title": "圆角 8 档",
+   "severity": "低",
+   "detail": "4/8/10/16/20/24/32/44rpx 并存，其中 8rpx 对应 PC 的 4px ✅，但 10/16/24/32 是随手值。",
+   "fix": "三档：8rpx(小控件) / 20rpx(卡片) / 44rpx(胶囊按钮)"
+  },
+  {
+   "id": "M6",
+   "title": "unocss 配了但零使用",
+   "severity": "中",
+   "detail": "unocss.config.js 完整配置了 presetWeapp（prefix _u_、whRpx、transform）+ presetIcons + 4 个 shortcuts，但全仓 `_u_` 类使用数 **0**。所有样式手写 scss，这套配置是死配置，白占构建时间。",
+   "fix": "要么删掉 unocss 依赖与配置，要么在新页面真的用起来（否则团队会误以为有原子化能力）"
+  },
+  {
+   "id": "M7",
+   "title": "uni.scss 里两个主色变量名自相矛盾",
+   "severity": "中",
+   "detail": "同文件第 19 行 $uni-color-primary: #007aff（uni-app 官方默认蓝），第 84 行 $uni-primary: #00b9b9（项目改的青）。两个名字都像主色，业务代码用哪个全凭记忆，容易误用成蓝。",
+   "fix": "删掉 $uni-color-primary 或把它也改成 #01BEBE；只保留一个主色变量名"
+  },
+  {
+   "id": "M8",
+   "title": "纯黑文字 101 处",
+   "severity": "低",
+   "detail": "#000000 81 处 + #000 20 处；而 uni.scss 已定义 $black: rgba(#000, 0.8) 且与 PC 端一致，说明约定是 80% 黑。纯黑在 OLED 上对比过硬。",
+   "fix": "正文统一 rgba(0,0,0,0.8)，标题可用 rgba(0,0,0,0.9)"
+  }
+ ],
+ "parityWithPC": {
+  "aligned": [
+   "正文 rgba(0,0,0,.8)",
+   "次要 rgba(0,0,0,.4)",
+   "红 #F00000",
+   "边框四级 #DCDFE6/#E4E7ED/#EBEEF5/#F2F6FC",
+   "间距 4/8 基数",
+   "圆角 8rpx=4px",
+   "正文 28rpx=14px"
+  ],
+  "divergent": [
+   "主色（四青 vs 一青）",
+   "语义色 success/warning/error 三套全是 uni-ui 默认",
+   "页面底色",
+   "遮罩透明度 0.4 vs 0.5（移动端保留 0.4，有意差异）",
+   "圆角档位数",
+   "字号档位数"
+  ],
+  "mobileOnly": [
+   "数字字体 DIN Alternate-Bold",
+   "品牌渐变 #00DDDD→#00B9B9",
+   "88rpx 主按钮高度（iOS 44pt）",
+   "env(safe-area-inset)"
+  ]
+ }
+}

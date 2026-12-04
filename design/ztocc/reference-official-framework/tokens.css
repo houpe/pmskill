@@ -1,0 +1,202 @@
+/* 主题变量取自 ztocc-phecda-web 的 variable.scss / commonPage.scss / zstyle.scss */
+:root {
+  --ztocc-color: #00bebe;
+  --ztocc-color-2: #24c7c2;
+  --ztocc-color-3: #aff1e8;
+  --ztocc-color-4: #7ce3d9;
+  --ztocc-color-5: #4ed5cc;
+  --ztocc-color-6: #e8fffb;
+  --ztocc-color-7: #00999e;
+  --ztocc-color-8: #007a83;
+  --ztocc-color-9: #005d68;
+  --ztocc-color-10: #00424d;
+  --ztocc-dark-color: #004b64;
+  --ztocc-black: rgba(0, 0, 0, 0.8);
+  --ztocc-grey: rgba(0, 0, 0, 0.4);
+  --ztocc-grey-1: rgba(0, 0, 0, 0.02);
+  --ztocc-grey-2: rgba(0, 0, 0, 0.08);
+  --ztocc-grey-3: rgba(0, 0, 0, 0.2);
+  --ztocc-grey-4: rgba(0, 0, 0, 0.3);
+  --ztocc-grey-5: rgba(0, 0, 0, 0.5);
+  --ztocc-grey-6: rgba(0, 0, 0, 0.6);
+  --ztocc-grey-7: rgba(0, 0, 0, 0.7);
+  --ztocc-grey-9: rgba(0, 0, 0, 0.9);
+  --ztocc-red: #f00000;
+  --ztocc-orange: #ff7300;
+  --ztocc-yellow: #ffde00;
+  --ztocc-green: #00b90b;
+  --ztocc-sea-blue: #0092ff;
+  --ztocc-page-bg: #f3f9fe;
+  --ztocc-sidebar-width: 210px;
+  --ztocc-sidebar-bg: #1f2d3d;
+  --ztocc-sidebar-hover: #263445;
+  --ztocc-submenu-bg: #1f2d3d;
+  --ztocc-submenu-hover: #001528;
+  --ztocc-table-header-bg: rgba(216, 236, 236);
+
+  --el-color-primary: var(--ztocc-color);
+  --el-color-primary-light-3: var(--ztocc-color-5);
+  --el-color-primary-light-5: var(--ztocc-color-4);
+  --el-color-primary-light-7: var(--ztocc-color-3);
+  --el-color-primary-light-8: #d7f8f4;
+  --el-color-primary-light-9: var(--ztocc-color-6);
+  --el-color-primary-dark-2: var(--ztocc-color-7);
+  --el-table-border: #ebeef5;
+  --el-table-border-color: #ebeef5;
+  --el-fill-color-lighter: #fafafa;
+  --el-text-color-regular: var(--ztocc-black);
+  --el-text-color-placeholder: var(--ztocc-grey-3);
+}
+
+* {
+  padding: 0;
+  margin: 0;
+  box-sizing: inherit;
+}
+
+/* 布局高度链条：html/body/#app 撑满视口，登录后的后台布局才能 height:100% 自适应 */
+html,
+body,
+#app {
+  height: 100%;
+}
+
+html {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ztocc-black);
+  background: var(--ztocc-page-bg);
+  font-family:
+    Helvetica Neue,
+    Helvetica,
+    PingFang SC,
+    Hiragino Sans GB,
+    Microsoft YaHei,
+    Arial,
+    sans-serif;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a,
+a:focus,
+a:hover,
+a:active {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a:focus,
+a:active {
+  outline: none;
+}
+
+/* phecda-web 主按钮主题：hover 使用主题色浅色系，保持品牌色一致 */
+.el-button--primary {
+  --el-button-bg-color: var(--ztocc-color);
+  --el-button-border-color: var(--ztocc-color);
+  --el-button-active-bg-color: var(--ztocc-color);
+  --el-button-hover-bg-color: var(--ztocc-color-5);
+  --el-button-focus-bg-color: var(--ztocc-color);
+  --el-button-hover-border-color: var(--ztocc-color-5);
+  --el-button-active-border-color: var(--ztocc-color-5);
+  --el-button-active-color: var(--ztocc-color-5);
+  --el-button-hover-link-text-color: var(--ztocc-color-5);
+}
+
+.el-button--primary.is-link {
+  color: var(--ztocc-color) !important;
+  background-color: transparent !important;
+}
+
+.el-table {
+  --el-table-header-text-color: var(--ztocc-black);
+  --el-table-text-color: var(--ztocc-black);
+}
+
+.el-table th.el-table__cell.is-leaf {
+  background-color: #fafafa;
+}
+
+.el-table th.el-table__cell {
+  height: 40px;
+  background-color: var(--ztocc-table-header-bg);
+  font-size: 14px;
+}
+
+.el-table td.el-table__cell {
+  height: 40px;
+  padding: 2px 0;
+  font-size: 14px;
+}
+
+.el-table__empty-block {
+  min-height: 110px;
+}
+
+.el-tag.el-tag--primary {
+  color: #00bebeff !important;
+  background: #e8fffbff !important;
+}
+
+.el-tag.el-tag--success {
+  color: #00b90bff !important;
+  background: #eaffe8ff !important;
+}
+
+.el-tag.el-tag--warning {
+  color: #ff7300ff !important;
+  background: #fff6e8ff !important;
+}
+
+.el-tag.el-tag--danger {
+  color: #f55c6c !important;
+}
+
+.el-message-box {
+  padding: 20px;
+}
+
+.el-message-box__title {
+  font-weight: bold;
+}
+
+/* phecda-web 页面卡片与列表布局公共类，业务页面直接复用；外边距由 el-main 统一控制 */
+.app-container {
+  padding: 16px;
+}
+
+.ztocc-page {
+  padding: 12px;
+  background-color: #fff;
+  border-radius: 8px;
+}
+
+.ztocc-page .el-button + .el-button {
+  margin-left: 16px;
+}
+
+.ztocc-list-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.ztocc-list-page .tableDivCom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.flex-right {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+}

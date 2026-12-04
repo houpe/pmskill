@@ -1,0 +1,14 @@
+/* 租户切换按钮和提示、列表保留固定间距 */
+.list-toolbar {
+  margin-bottom: 12px;
+}
+
+/* 分页贴在 phecda-web 列表卡片底部右侧 */
+.list-pagination {
+  padding-top: 4px;
+}
+
+/* 租户切换说明和列表内容保留固定间距 */
+.tenant-notice {
+  margin-bottom: 12px;
+}

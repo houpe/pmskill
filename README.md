@@ -1,13 +1,23 @@
 # pmskill
 
-给 [oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim) 用的 agent 技能库。每个 agent 是一个 marketplace 包：一个 JSON 清单文件，里面是系统提示词、工具、技能和路由规则。`install.sh` 负责导入并启用。
+面向 **ZTOCC（中通冷链）的产品经理和研发**，供 [oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim) 使用。做原型或验收先查 [ZTOCC 设计速查](DESIGN.md)；[完整设计规范](design/ztocc/DESIGN.md)覆盖官网、鲸天中台和客户门户，[小程序规范](design/ztocc/mobile/DESIGN.mobile.md)是独立的 uni-app 体系。比如鲸天扫描查询的表头是灰底，客户门户订单查询的表头是白底，两者都符合各自的规范。
+
+| 想做什么 | 怎么用 |
+|---|---|
+| 设计页面或原型 | 在本项目按 `DESIGN.md`；安装新版后也可以说「用 `ztocc-design` 设计鲸天扫描查询页的空状态」。不启动 `uier`。 |
+| 写样式 | 查[有来源的设计变量](design/ztocc/ztocc-tokens.json)和[主题 CSS](design/ztocc/globals.css)；小程序用 [rpx 变量](design/ztocc/mobile/ztocc-tokens.mobile.json)和 [mobile CSS](design/ztocc/mobile/globals.mobile.css)。主题不会自动注入业务项目。 |
+| 验收页面 | 说「用 `uier` 校验客户门户订单查询的表头与页签」。`uier` 内置与设计技能相同的速查；[静态检查器](design/ztocc/check.mjs)只提供线索，不能替代浏览器实测。 |
+
+每个 agent 是一个 marketplace 包：一个 JSON 清单文件，里面是系统提示词、工具、技能和路由规则。`install.sh` 负责导入并启用。
 
 现在有两个 agent：
 
 | agent | 一句话 | 怎么触发 | 清单里带的技能 |
 |---|---|---|---|
 | [`cher`](#cher只读代码审查) | 只读代码审查：给一段改动，交一份分级缺陷报告 | 主 agent 按需自动委派，也可以点名 | 不声明技能，判据全部内联 |
-| [`uier`](#uier点名才启动的界面实测) | 界面实测：在真实浏览器里把页面跑一遍，交一份带证据的校验报告 | 只在点名时启动 | `ui-ux-pro-max`、`impeccable` |
+| [`uier`](#uier点名才启动的界面实测) | 界面实测：在真实浏览器里把页面跑一遍，交一份带证据的校验报告 | 只在点名时启动 | `ui-ux-pro-max`、`impeccable`；安装时另生成 `ztocc-design` 速查 |
+
+当前版本：**`cher 1.0.3`、`uier 1.0.3`**。这一版把 ZTOCC 设计体系接进 `uier`：官网、鲸天、客户门户各用同端规范，uni-app 小程序是独立的一套 token；项目不属于 ZTOCC 时，规范只作参考，按项目自身的设计给建议，不硬判成缺陷。
 
 > 仓库原名 `ocr-reviewer`，GitHub 会把旧地址重定向到这里。安装命令请用新名字。旧 tag `v1.0.2` 里的脚本写的还是旧仓库名，不要再引用。
 
@@ -28,7 +38,7 @@
 | 定范围 | 按你说的选工作区改动、分支对比（`--from`、`--to`）或单次提交（`-c`），并在报告开头把范围亮出来 |
 | 范围自检 | 参数没生效、基准算错、文件被静默排除，都会暴露出来，不会默默审错东西 |
 | 先找规格 | 从 `README`、`docs/`、docstring、PR 描述里抽成可验证的命题再读代码；找不到规格就记进「规格缺口」，不硬判 |
-| 逐文件审查 | 对照 9 项通用缺陷（输入校验、鉴权、资源释放、错误处理、并发、事务与幂等、日志敏感信息、兼容性与契约、测试覆盖）和 42 条业务不变式 |
+| 逐文件审查 | 对照 9 项通用缺陷（输入校验、鉴权、资源释放、错误处理、并发、事务与幂等、日志敏感信息、兼容性与契约、测试覆盖）和 40 条业务不变式 |
 | 影响面分析 | 改变了哪个流程或调用方：以前怎样、现在怎样、依据哪一行 |
 | 证实与降噪 | 严重与高必须给出可达路径或最小复现，指不出来就降级或丢弃；能跑验证时用项目已有命令真跑，如实报命令与退出码 |
 | 报告自检 | 引用的改动行与 diff 一字不差，行号落在改动范围内，每个文件都有结论 |
@@ -36,7 +46,7 @@
 
 产出：按严重、高、中、低分级的缺陷清单，加上「规格缺口」「影响面」「已排除疑似问题」。
 
-**不改代码。** 除非你明确说「审查并修复」，那也只修严重与高。
+**不改代码。** 即使要求「审查并修复」，`cher` 也只交报告；修复由主 agent 另行安排。
 
 ### uier：点名才启动的界面实测
 
@@ -46,13 +56,14 @@
 |---|---|
 | 环境自检 | 查 `ego-browser`、两个技能、`node`、包管理器、`python3` 能不能用，并在报告开头写明实际走了哪条路径 |
 | 定范围与依据 | 读改动涉及的页面和组件；按需求、设计稿、规格文档、组件注释找「什么叫对」；再用 `ui-ux-pro-max` 检索几条通用 UX 准则垫底 |
+| ZTOCC 依据 | 官网、鲸天、客户门户、小程序分别用各自规范；新页面用目标值，存量页只列现状。非 ZTOCC 项目只把规范当参考，按项目自身的设计给建议 |
 | 起服务、登录 | 有现成的开发服务器就用；复用浏览器里的登录态，没有就交回给用户。不猜密码，不动数据库 |
 | 静态校验 | 用项目自己的命令跑格式、代码、样式检查（只跑改动的文件）、相关测试、类型检查（和基线对比），再用 `impeccable detect` 跑设计检测器 |
 | 量布局 | 量容器和子项的高度与坐标：是否同一行、是否重叠、是否截断、对比度够不够、按钮为什么禁用 |
 | 走交互 | 悬停下拉、打开抽屉和弹窗、展开明细、切换页签，每做一步读回打开的内容，关闭后确认页面恢复 |
 | 覆盖其它状态 | 真实数据没覆盖的空态、异常态、展开态，在开发模式下把页面内存里的状态临时换成模拟数据来验证，报告里标「模拟数据」 |
 | 判读截图 | 每个关键形态截一张图，直接看图像素。读不到图就写读不到，不编 |
-| 交叉验证 | 截图和检测器说的「有问题」，逐条回到 DOM 确认；每条标明是「本次改动引入」还是「既有问题」 |
+| 交叉验证 | 截图和检测器说的「有问题」，逐条回到 DOM 确认；区分本次改动、既有问题和来源未确认 |
 | 收尾 | 关任务空间、停自己起的服务、删临时文件，只清自己写入的登录态 |
 
 产出：「通过」「有问题」「规格缺口」「未验证」「已排除疑似问题」，最后附一份**给主 agent 的后续建议清单**。
@@ -91,9 +102,9 @@ flowchart LR
 | 字段 | 作用 | cher | uier |
 |---|---|---|---|
 | `id`、`agentName`、`displayName` | 包 ID、运行时名字、面板显示名 | `cher/cher`、`cher`、`Cher` | `cher/uier`、`uier`、`Uier` |
-| `version` | 包版本，和文件名一致 | `1.0.2` | `1.0.0` |
+| `version` | 包版本，和文件名一致 | `1.0.3` | `1.0.3` |
 | `prompt` | 系统提示词，Markdown | 审查流程和判据，全部内联 | 实测流程和判据，全部内联 |
-| `model` | 模型策略 | 继承当前会话（`session`） | 固定模型（`explicit`），候选按顺序回退 |
+| `model` | 模型策略 | 继承当前会话（`session`） | 同左，不指定 provider |
 | `tools` | 允许使用的工具 | `read`、`glob`、`grep`、`bash` | `read`、`glob`、`grep`、`bash`、`webfetch` |
 | `skills` | 允许加载的技能 | 无 | `ui-ux-pro-max`、`impeccable` |
 | `mcps` | 允许使用的 MCP | 无 | 无 |
@@ -108,10 +119,10 @@ flowchart LR
 |---|---|---|
 | 清单声明的技能 | 无 | `ui-ux-pro-max`、`impeccable` |
 | 可选增强（本机有才用） | `code-review-skill`、`security-audit` | 无 |
-| 内联在提示词里的判据 | 通用缺陷 9 项、业务不变式 42 条、安全三要素、证伪收敛、影响面查法、子代理 brief、最小测试形状 | 实测判据、启发式十条、`ego-browser` 用法索引、登录和清理的坑 |
+| 内联在提示词里的判据 | 通用缺陷 9 项、业务不变式 40 条、安全三要素、证伪收敛、影响面查法、子代理 brief、最小测试形状 | 实测判据、启发式十条、`ego-browser` 用法索引、登录和清理的坑 |
 | 工具 | `read`、`glob`、`grep`、`bash` | `read`、`glob`、`grep`、`bash`、`webfetch` |
 | MCP | 无 | 无 |
-| 模型 | 继承当前会话 | 固定为能直接收图的模型，候选按顺序回退 |
+| 模型 | 继承当前会话 | 继承当前会话；不能看图时仍可量 DOM、验证交互 |
 | 命令行依赖 | `git`（必需）、`ocr`（可选）、`python3`（可选） | `ego-browser`（必需）、`node` 和包管理器（起服务）、`python3`（技能检索） |
 
 ### uier 的两个技能各自做什么
@@ -134,24 +145,26 @@ flowchart LR
 ```mermaid
 flowchart TB
   S["install.sh"] --> B["packages 里的清单文件"]
-  B -->|"marketplace import"| P["本机包存储，按 digest 锁定"]
+  B -->|"首次 import，升级 update-file"| P["本机包存储，按 digest 锁定"]
   P -->|"marketplace enable，写入用户配置"| CF["omo 配置：当前 preset 的 marketplace 列表"]
-  CF -->|"重启 OpenCode"| G["agent 注册表"]
+  CF -->|"热重载或重启 OpenCode"| G["agent 注册表"]
   S -.->|"只装 uier 时"| K["先装齐 ui-ux-pro-max 和 impeccable"]
 ```
 
 1. 选 agent：`OCR_AGENT=cher`（默认）或 `OCR_AGENT=uier`；`VERSION` 可指定版本，默认取该 agent 的最新版。
-2. 找清单文件：脚本同目录的 `packages/<agent>/<版本>.json`。没有就从远端下载，按 `jsdelivr → github → gitmirror → ghfast` 依次试，`MIRROR=` 可强制某个源。npm 源默认 `registry.npmmirror.com`，需要 bunx 或 npx。
-3. 只装 `uier` 时，先检查两个技能：已装的不动，没装的下载对应版本的压缩包（直连 GitHub 优先，失败再走 `ghfast` 镜像），只复制这一个技能的目录。装不上就中止并给出手动命令，因为清单里声明了它们，缺一个都启用不了。
-4. `marketplace uninstall` 清掉同 ID 的旧记录，再 `marketplace import`、`marketplace enable --user`、`marketplace status`。
+2. 找清单文件：脚本同目录的 `packages/<agent>/<版本>.json`。没有就从远端下载，按 `jsdelivr → github → gitmirror → ghfast` 依次试，`MIRROR=` 可强制某个源。npm 源默认 `registry.npmmirror.com`；优先 `bunx`，没有则用 `npx`，也可用 `CLI` 指定命令。
+3. 装 `uier` 时先检查两个外部依赖，缺哪个装哪个；已装的不覆盖。`ztocc-design` 是从新版包内生成的本地设计速查，不是第三个外部依赖，不额外联网或修改权限。遇到同名自定义技能或目标是符号链接时会提示并跳过：**包已启用不等于设计技能已写入**。
+4. 核对包 ID 和版本；首次用 `marketplace import`，升级用 `marketplace update-file`，不先卸旧版。`enable --user` 后核对 `verify` 和 `status`；未通过不报成功。
 5. 这次新装了 `impeccable` 的话，最后预下载它的引擎二进制。下不下来不影响装包。
-6. 重启 OpenCode，新的 agent 才进入注册表。
+6. 重载 OpenCode，新的 agent 才进入注册表：TUI 里执行 `/reload`，或运行 `opencode api post /api/location/reload`；都不行再重启。
 
 ## 安装、升级与卸载
 
 ### 装
 
-两个 agent 用同一个脚本，靠 `OCR_AGENT` 区分。
+两个 agent 用同一个脚本，靠 `OCR_AGENT` 区分。先在 oh-my-opencode-slim 的用户配置中选好活动 preset；脚本不会替你选。没有活动 preset 时，包可能已经导入，但不会启用。
+
+**试用工作区里的未发布版本**：在本地仓库运行 `OCR_AGENT=uier ./install.sh`（设计与 UI 验收）或 `./install.sh`（代码审查）。下列远程命令只会取得已推送到 `main` 的版本。
 
 装 `cher`（国内走 jsdelivr 镜像）：
 
@@ -178,23 +191,23 @@ git clone https://github.com/houpe/pmskill.git && cd pmskill && ./install.sh
 OCR_AGENT=uier ./install.sh
 ```
 
-手动三步（以 `cher` 为例）：
+手动首次安装（以 `cher` 为例）：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.0.2.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.0.3.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
 
-需要 [bun](https://bun.sh)。装完**重启 opencode**，agent 面板里出现对应的 agent。
+以上手动示例用 [Bun](https://bun.sh)；用 Node.js 时可把 `bunx` 换成 `npx --yes`。装完**重载 OpenCode**（`/reload` 或 `opencode api post /api/location/reload`，必要时重启），新的包才进入当前进程的 agent 面板。
 
 jsdelivr 对 `@main` 有 12 小时缓存，刚推送的脚本可能要等一会儿才更新；要最新的就用 GitHub 直链。`uier` 自己还有一些安装细节，见 [uier 详细](#uier-详细)。
 
 ### 升级
 
-改某个 agent 的 `prompt` 或字段后，把它的 `version` 提一位（比如 `cher` 的 `1.0.2` 改成 `1.0.3`）：文件名同步改成新版本，`install.sh` 里该 agent 的默认版本一起改，重跑安装。
+用户升级：在含新版清单的仓库目录重跑 `./install.sh`（`cher`）或 `OCR_AGENT=uier ./install.sh`。不需要先卸载。损坏的新包或同版本不同内容会被拒绝，原包和启用记录保留。跨项目确认提示要单独处理，脚本不会代为确认。
 
-同版本号内容变了会被 digest 锁挡住（报 `already locked with a different identity or digest`），脚本里已先 uninstall 规避。
+维护者改清单：保留已发布的版本文件，新增 `packages/<agent>/<新版本>.json`，同步 `manifest.version` 和 `install.sh` 里的默认版本。同版本不同内容是摘要冲突，不应通过卸载绕过。
 
 `uier` 依赖的两个技能要升级：改 `install.sh` 里对应的版本后重跑。已装的技能不会被覆盖，要升级得先删掉旧的目录。
 
@@ -205,7 +218,13 @@ bunx oh-my-opencode-slim marketplace uninstall cher/cher --global
 bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ```
 
-卸载 `uier` 不会删那两个技能，别的 agent 可能也在用。
+卸载 `uier` 不会删除两个外部依赖，也不会删除独立的 `ztocc-design`；其他 agent 仍可能使用它们。
+
+### 回归验证
+
+`python3 -B -m unittest discover -s tests -v` 检查包清单、安装升级以及 ZTOCC 静态检查器的行为。安装用例使用真实的 oh-my-opencode-slim CLI 和临时用户目录；可用 `OH_MY_CLI_JS` 指定已安装的 `dist/cli/index.js`。没有 CLI 时，跳过的集成用例不算通过。
+
+代码审查和浏览器实测的输入、运行命令和标准答案在 [tests/evals](tests/evals/README.md)。样例自检不等于验证了模型的报告。
 
 ## cher 详细
 
@@ -277,14 +296,14 @@ coverage_rate
 
 #### 4. 取 diff
 
-分支对比首选 `git diff <merge_base>..<head>`；无 merge_base 时 `<base>...<head>` 语义等价。未跟踪新文件直接读全文，整份算新增。单文件 diff 超 1500 行或 200KB 时落 `/tmp` 分段读，报告前删除。
+分支对比首选 `git diff <merge_base>..<head>`；无 merge_base 时 `<base>...<head>` 语义等价。审工作区时分别取 `git diff --cached`（已暂存）和 `git diff`（未暂存），合并文件清单；用 `git status --porcelain --untracked-files=all` 找未跟踪文件并读全文。单文件 diff 超 1500 行或 200KB 时落临时目录分段读，报告前删除。
 
 #### 5. 逐文件审查
 
 对每个 `reviewable_files` 对照全部适用规则组，逐项标记 `已检查 / 不适用 / 有问题`。
 
 - **5.1 通用缺陷（9 项）**：输入校验 · 鉴权 · 资源释放 · 错误处理 · 并发 · 事务与幂等 · 日志敏感信息 · 兼容性与契约 · 测试覆盖
-- **5.2 业务不变式（42 条 / 9 组）**：不需要知道本项目业务，只靠 diff 就能判
+- **5.2 业务不变式（40 条 / 9 组）**：按改动逐组检查
 - **5.3 影响面**：即使无缺陷也要写——改变了哪个流程/调用方，以前怎样、现在怎样、依据哪一行
 
 #### 6. 证实与降噪
@@ -341,7 +360,7 @@ coverage_rate
 
 外部 skill（`code-review-skill`、`security-audit` 等）仍然认，但降级成**可选增强**：本机有就多一层语言补充清单，没有就走内联判据，报告里注明「未接语言补充库」。环境自检会依次探 `~/.config/opencode/skills`、`~/.claude/skills`、`~/.config/magpie/library/skills` 三个位置，都没有也不影响跑。
 
-### 42 条业务不变式
+### 40 条业务不变式
 
 按 9 组打勾，全部只靠 diff 判定，不需要了解项目业务：
 
@@ -380,29 +399,29 @@ coverage_rate
 | 组件 | 必需？ | 缺了怎样 |
 |---|---|---|
 | `git` | 必需 | 取不到 diff，只能审你贴的代码，报告标「无 diff 基线」 |
-| `ocr` | 可选 | 用 `git merge-base` + `git diff` 替代，范围自检少 `mode` 与文件守恒两项 |
+| `ocr` | 可选 | 用 Git 确定基准、列全文件及 diff；没有 OCR 的 `mode`、schema 和排除原因 |
 | `python3` | 可选 | 证伪降为静态推演，严重/高标「未实测」 |
-| `code-review-skill` | 可选 | 用 9 项 + 42 条，报告注明「未接语言清单」 |
+| `code-review-skill` | 可选 | 用 9 项 + 40 条，报告注明「未接语言清单」 |
 | `security-audit` | 可选 | 用内联三要素判据 |
 
 `ocr` 是内部工具，没有很正常，降级路径是完整可用的。
 
 ### 文件说明
 
-`packages/cher/1.0.2.json` 是 marketplace 的 v3 bundle（`{"manifest": {...}}`），字段按官方 `alvin/debugger` 的结构对齐：
+`packages/cher/1.0.3.json` 是 marketplace 的 v3 bundle（`{"manifest": {...}}`），字段按官方 `alvin/debugger` 的结构对齐：
 
 - `id`: `cher/cher`，`agentName`: `cher`，`displayName`: `Cher`
 - `compatibility.plugin`: `>=3.0.0-beta.11 <4.0.0`
 - `model: {"source": "session"}` —— 用当前会话的模型
 - `tools: ["read","glob","grep","bash"]` —— 审查要能读文件、跑 git 和 ocr
 - `routing`: `lane` / `delegateWhen` / `avoid` / `stats` 四段，缺 `stats` 会被拒
-- `prompt`: 完整审查流程 + 42 条不变式，全部内联
+- `prompt`: 完整审查流程 + 40 条不变式，全部内联
 
 ## uier 详细
 
 ### 什么时候用
 
-**点名才启动。** 主 agent 不会在你改完前端后自动派它，它也不是交付流程里的例行步骤。要校验某个页面或某次改动时，点名：
+**用户点名才启动。** 仅提供截图、页面地址或改了前端，不会触发 `uier`。要校验某个页面或某次改动时，点名：
 
 ```
 用 uier 校验订单列表页的筛选区改动
@@ -428,7 +447,7 @@ coverage_rate
 模型读不到图、DOM 量不到、真实数据没覆盖，都在报告里标「未验证」，不编。
 
 **3. 分清来源。**
-每条问题标明是「本次改动引入」还是「既有问题」。既有的单独列，不混在一起。
+有基线时区分「本次改动引入」和「既有问题」；没有可比基线，就写「来源未确认」。
 
 **4. 只读交互。**
 点击、悬停、展开、开关弹窗都可以。提交、删除、支付、触发拉取或同步这类会改数据的操作不碰。
@@ -441,7 +460,7 @@ coverage_rate
 静态校验：命令 ｜ 退出码 ｜ 结果（类型检查写明与基线对比，设计检测器写明发现数）
 
 【通过】检查点 ｜ 证据
-【有问题】严重｜高｜中｜低  逐条：位置 ｜ 现象 ｜ 证据 ｜ 来源（本次改动 / 既有）｜ 建议
+【有问题】严重｜高｜中｜低  逐条：位置 ｜ 现象 ｜ 证据 ｜ 来源（本次改动 / 既有 / 未确认）｜ 建议
 【规格缺口】位置 ｜ 想校验的点 ｜ 缺的依据 ｜ 建议由谁确认
 【未验证】项目 ｜ 原因
 已排除疑似问题：N 条
@@ -457,7 +476,7 @@ coverage_rate
 
 #### 1. 定范围与依据
 
-先答「校验什么、什么叫对」，再打开浏览器。依据按优先级：需求或迭代方案 → 设计稿 → 仓库里的规格文档 → 组件注释里的行为声明。`ui-ux-pro-max` 检索出来的通用准则只垫底，和项目既有做法冲突时以项目为准。找不到依据就记「规格缺口」，不硬判。
+先答「校验什么、什么叫对」，再打开浏览器。先对照需求和已批准的设计稿；ZTOCC 页面再对照同产品端、同状态的组件和[实测设计基线](DESIGN.md)。`ui-ux-pro-max` 的通用准则只补缺口。没有同类证据就记「规格缺口」，不拿登录页判后台。
 
 #### 2. 起服务
 
@@ -469,7 +488,7 @@ coverage_rate
 
 #### 4. 静态校验
 
-项目自己的格式、代码、样式检查，只跑改动的文件；相关的测试文件；类型检查跑全量并和基线对比；`impeccable detect` 跑设计检测器。
+项目自己的格式、代码、样式检查，只跑改动的文件；相关的测试文件；类型检查跑全量并和基线对比。检出本仓库时可运行 `node design/ztocc/check.mjs <目标文件或目录> --json` 看 ZTOCC 规则命中；退出码 0/1/2 分别是「无严重命中 / 有严重命中 / 未完成扫描」。只有 `uier` 包、没有脚本时，直接用内置规则量 DOM，不假报运行了检查器。
 
 #### 5. 实测
 
@@ -496,6 +515,7 @@ coverage_rate
 | 能力 | 来源 | 缺了怎样 |
 |---|---|---|
 | 真实浏览器操作 | `ego-browser`（ego lite 的命令行） | 做不了实测，实测项全部标「未验证」 |
+| ZTOCC 设计依据 | 速查内联在 prompt；本仓库另有完整规范、tokens 和检查器 | 只装 marketplace 包也能取得同端规则；不依赖作者本机的文件 |
 | 通用 UX 准则、技术栈前端规范 | **ui-ux-pro-max** | 依据里少一层通用准则 |
 | 机械检测器（对比度、尺寸、无障碍）、评审启发式清单 | **impeccable** | 跳过设计检测器，启发式按内联的十条过 |
 | 实测判据（怎么量一行布局、截断、重叠、对比度、禁用态）、登录和清理的坑 | 全部内联在 prompt 里 | 兜底，始终可用 |
@@ -528,15 +548,15 @@ coverage_rate
 
 不点名它不会启动。报告末尾的「后续建议」是给主 agent 的清单，派不派、派给谁由主 agent 决定。
 
-**模型**：清单里固定为能直接收图的模型，候选按顺序回退。这是作者机器上的 provider 名，换机器要改，在 oh-my-opencode-slim 配置里用 `agents.uier.model` 覆盖。不要改回继承会话模型：主会话的模型收不到图片时，它就读不了截图。
+**模型**：`uier 1.0.3` 和 `cher` 一样默认继承当前会话（`Inherits session`），清单里的 `model` 是 `{"source": "session"}`，不绑定任何 provider。`1.0.0` 清单里指定了模型；从旧版升级后要重载 OpenCode。注意用户配置里若给某个 agent 单独设了 `model`，会覆盖包清单的继承策略。会话模型看不了图时，DOM 度量和交互仍可验证；只有依赖截图的结论标「未验证」。需要判读像素时，选择支持图像输入的会话模型再点名 `uier`。
 
 ### 文件说明
 
-`packages/uier/1.0.0.json` 是 marketplace 的 v3 bundle，字段和 cher 对齐：
+`packages/uier/1.0.3.json` 是 marketplace 的 v3 bundle，字段和 cher 对齐：
 
 - `id`: `cher/uier`，`agentName`: `uier`，`displayName`: `Uier`
-- `model`: `{"source": "explicit", "candidates": [...]}` —— 固定模型，候选按顺序回退
+- `model`: `{"source": "session"}` —— 没有固定候选模型
 - `skills`: `["ui-ux-pro-max", "impeccable"]`
 - `tools`: `["read","glob","grep","bash","webfetch"]` —— 没有写文件的工具，也没有调用子代理的权限
-- `routing`: `delegateWhen` 第一条是「用户点名」，`avoid` 第一条是「没点名不要自动启动」
+- `routing`: `delegateWhen` 只接受「用户点名并要求页面校验」，`avoid` 明确排除自动触发
 - `prompt`: 完整流程 + 实测判据 + ego-browser 用法索引，全部内联

@@ -1,0 +1,295 @@
+#!/usr/bin/env node
+/**
+ * ZTOCC 设计体系检查器（只读静态启发式）
+ *
+ * 用法：
+ *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / Vue / JSX / TSX / HTML
+ *   node check.mjs src --json              # 机器可读输出
+ *   node check.mjs src --quiet             # 只输出违规项
+ *
+ * 判据来自 DESIGN.md §2–§7 与 §10 已知缺陷。
+ * 只查硬编码色值与数值，不查布局、视觉重心与交互状态，那些仍需人工评审。
+ * 退出码：0 完成且无 🚫；1 有 🚫 级问题；2 输入错误或没有可扫描文件（未完成扫描）。
+ */
+
+import { readdir, readFile, lstat } from "node:fs/promises";
+import { join, extname, relative } from "node:path";
+
+const EXTS = new Set([".css", ".scss", ".less", ".sass", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
+// raw/、screenshots/ 是抓取存档与截图，不是产品代码，扫进来只会淹没真实问题
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "reference-ztoccui", "reference-official-framework"]);
+
+/* ── 判据表 ─────────────────────────────────────────────────────── */
+
+const RULES = [
+  {
+    id: "banned-blue",
+    level: "🚫",
+    title: "Element 默认蓝未被覆写",
+    test: (line) =>
+      /#409e?ff/i.test(line) || /#79bbff|#a0cfff|#c6e2ff|#d9ecff|#ecf5ff/i.test(line)
+        ? "命中 Element 默认蓝及色阶，品牌色应为 #00BEBE；色阶 light-3/5/7/8/9 须一并重算（DESIGN.md §10 D1/D3）"
+        : null,
+  },
+  {
+    id: "default-link-blue",
+    level: "🚫",
+    title: "链接使用浏览器默认蓝或下划线",
+    test: (line) =>
+      /(:|\s)(blue|#0000ff|rgb\(\s*0\s*,\s*0\s*,\s*255\s*\))\b/i.test(line) && /(color|link|a\s*[{,])/i.test(line)
+        ? "默认蓝链接，品牌色应为 #00BEBE 且无下划线（DESIGN.md §10 D6）"
+        : null,
+  },
+  {
+    id: "brand-literal",
+    level: "⚠️",
+    title: "品牌青存在多个字面量",
+    test: (line, sel) => {
+      const m = line.match(/#00b9b9|#01bebe/i);
+      if (!m) return null;
+      // spinner 实测取 micro-app 层 primary #00B9B9（DESIGN.md §8.8.2），属既定例外
+      if (/\b(loading|spinner|circular)\b/i.test(line + " " + sel)) return null;
+      return `发现 ${m[0]}，应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外`;
+    },
+  },
+  {
+    id: "tiny-font",
+    level: "🚫",
+    title: "字号低于 12px",
+    test: (line) => {
+      const m = line.match(/font-size\s*:\s*(\d+(?:\.\d+)?)\s*px/i);
+      if (!m) return null;
+      const v = parseFloat(m[1]);
+      return v < 12 ? `font-size: ${v}px，下限为 12px（DESIGN.md §3.3）` : null;
+    },
+  },
+  {
+    id: "odd-spacing",
+    level: "⚠️",
+    title: "间距非 4 的倍数",
+    test: (line) => {
+      // 官方既定值豁免：行内带 official 标记的数值来自 ztocc-phecda-web，不改
+      if (/official/i.test(line)) return null;
+      const m = line.match(/\b(?:padding|margin|gap|row-gap|column-gap)\b[^:]*:\s*([^;]+)/i);
+      if (!m) return null;
+      const vals = [...m[1].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((x) => parseFloat(x[1]));
+      const bad = vals.filter((v) => v % 4 !== 0 && Math.abs(v) > 0);
+      return bad.length ? `间距含非 4 倍数：${bad.map((v) => v + "px").join(", ")}（DESIGN.md §5.3）` : null;
+    },
+  },
+  {
+    id: "card-shadow",
+    level: "⚠️",
+    title: "卡片使用阴影分层",
+    test: (line) =>
+      /\.(?:el-)?card[\s\S]{0,80}box-shadow\s*:\s*(?!none)(?!0\s+0\s+0)/i.test(line) ||
+      (/box-shadow\s*:\s*(?!none)(?!0 0 0)/i.test(line) && /card/i.test(line))
+        ? "后台卡片应以 1px 描边分层，阴影只留给浮层（DESIGN.md §6）"
+        : null,
+  },
+  {
+    id: "board-color-leak",
+    level: "⚠️",
+    title: "看板高饱和色出现在通用样式",
+    test: (line) => {
+      if (!/#ff0000|#ff932e|#07c007/i.test(line)) return null;
+      return "高饱和三色仅限看板/告警组件，通用样式里出现即越界（DESIGN.md §2.3）";
+    },
+  },
+  {
+    id: "slow-motion",
+    level: "⚠️",
+    title: "过渡时长超过 400ms",
+    test: (line) => {
+      const m = line.match(/transition[^:]*:\s*[^;]*?(\d*\.?\d+)(ms|s)\b/i) || line.match(/animation-duration\s*:\s*(\d*\.?\d+)(ms|s)\b/i);
+      if (!m) return null;
+      const ms = m[2].toLowerCase() === "ms" ? parseFloat(m[1]) : parseFloat(m[1]) * 1000;
+      return ms > 400 ? `${ms}ms 超过 400ms 上限（DESIGN.md §7）` : null;
+    },
+  },
+  {
+    id: "loop-animation",
+    level: "⚠️",
+    title: "循环动画",
+    test: (line) => {
+      if (/\binfinite\b/i.test(line) === false) return null;
+      // spinner 旋转/dash 是现网既定值，属例外
+      if (/\b(loading|spinner|circular|path|rotate|dash)\b/i.test(line)) return null;
+      return "禁止循环动画（现网只有 loading spinner 循环，DESIGN.md §7 / §8.8.2）";
+    },
+  },
+  {
+    id: "bg-drift",
+    level: "⚠️",
+    title: "页面底色使用了非标值",
+    test: (line) => {
+      const m = line.match(/#f9f9f9|#f0f2f5/i);
+      return m ? `${m[0]} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）` : null;
+    },
+  },
+  {
+    id: "letter-spacing",
+    level: "🚫",
+    title: "使用了 letter-spacing",
+    test: (line) => {
+      const m = line.match(/letter-spacing\s*:\s*([^;}]+)/i);
+      if (!m) return null;
+      const v = m[1].trim().toLowerCase();
+      return /^(normal|0|0px|0rem|inherit|initial|unset)$/.test(v)
+        ? null
+        : `全站 0 处非 normal，中文靠字号与字重分层（DESIGN.md §8.10）；西文需微调请限定 :lang(en) 作用域`;
+    },
+  },
+  {
+    id: "icon-stroke",
+    level: "🚫",
+    title: "给 iconfont 图标加描边",
+    test: (line, sel) => {
+      if (!/(^|[^-])stroke(-width)?\s*:/i.test(line)) return null;
+      // stroke-width: 0 / stroke: none 是复位写法，不是加描边
+      if (/stroke(?:-width)?\s*:\s*(?:none|0)\b/i.test(line)) return null;
+      if (/\b(loading|spinner|circular|progress)\b/i.test(line + " " + sel)) return null;
+      return `图标为 iconfont 1024 网格纯填充（fill），加 stroke 会糊成一坨（DESIGN.md §8.7.2）；spinner 描边属例外`;
+    },
+  },
+  {
+    id: "fast-motion",
+    level: "⚠️",
+    title: "过渡时长低于 150ms",
+    test: (line) => {
+      const m = line.match(/transition[^:]*:[^;]*?([\d.]+)(ms|s)\b/i);
+      if (!m) return null;
+      const ms = m[2].toLowerCase() === "ms" ? parseFloat(m[1]) : parseFloat(m[1]) * 1000;
+      return ms > 0 && ms < 150
+        ? `${ms}ms 低于 150ms，与输入框 0.2s 不同步（现网按钮 0.1s 即 D20，DESIGN.md §7.1）`
+        : null;
+    },
+  },
+];
+
+/* ── 遍历 ───────────────────────────────────────────────────────── */
+
+async function collect(target, acc = []) {
+  // lstat 只看末级：祖先是别名时由 OS 正常解析（macOS /var → /private/var 照常扫描）
+  const s = await lstat(target);
+  if (s.isSymbolicLink()) abort(`${target} 是符号链接，不跟随到目标`);
+  if (s.isFile()) {
+    if (EXTS.has(extname(target))) acc.push(target);
+    return acc;
+  }
+  if (!s.isDirectory()) return acc; // FIFO / socket 之类，不读
+  for (const entry of await readdir(target, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) continue; // 不跟 symlink：不读扫描范围之外的数据
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      await collect(join(target, entry.name), acc);
+    } else if (entry.isFile() && EXTS.has(extname(entry.name))) {
+      // isFile() 挡掉命名管道等非普通文件，否则 readFile 会一直等
+      acc.push(join(target, entry.name));
+    }
+  }
+  return acc;
+}
+
+/* ── 主流程 ─────────────────────────────────────────────────────── */
+
+const args = process.argv.slice(2);
+const jsonOut = args.includes("--json");
+const quiet = args.includes("--quiet");
+const target = args.find((a) => !a.startsWith("--"));
+
+function abort(message) {
+  console.error(`check.mjs: ${message}`);
+  process.exit(2);
+}
+
+if (!target) {
+  console.error("用法: node check.mjs <目录或文件> [--json] [--quiet]");
+  process.exit(2);
+}
+
+const files = await collect(target).catch((err) => abort(`无法读取 ${target}（${err.code || err.message}）`));
+if (!files.length) abort(`${target} 下没有可扫描的文件（${[...EXTS].join(" ")}），不视为通过`);
+
+const findings = [];
+let scanned = 0;
+
+/** 注释行与本体系 token 定义行不参与判定，避免自伤 */
+function isNoise(line, inBlock) {
+  const t = line.trim();
+  if (!t) return true;
+  if (inBlock) return true;
+  if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return true;
+  if (/^--(?:color-)?(?:ztocc|el)-[a-z0-9-]+\s*:/i.test(t)) return true; // token 声明处（含 --color-ztocc-* 前缀）
+  return false;
+}
+
+for (const file of files) {
+  const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
+  scanned++;
+  const lines = text.split(/\r?\n/);
+  let inBlock = false;
+  let sel = ""; // 当前选择器上下文，供跨行规则判断
+  lines.forEach((line, i) => {
+    const opens = (line.match(/\/\*/g) || []).length;
+    const closes = (line.match(/\*\//g) || []).length;
+    const wasBlock = inBlock;
+    if (opens > closes) inBlock = true;
+    else if (closes > opens) inBlock = false;
+    if (isNoise(line, wasBlock && opens === 0)) return;
+    if (line.includes("{")) sel = line.split("{")[0].trim() || sel;
+    for (const rule of RULES) {
+      const msg = rule.test(line, sel);
+      if (msg) {
+        findings.push({
+          file: relative(process.cwd(), file),
+          line: i + 1,
+          rule: rule.id,
+          level: rule.level,
+          title: rule.title,
+          message: msg,
+          snippet: line.trim().slice(0, 140),
+        });
+      }
+    }
+  });
+}
+
+/* ── 报告 ───────────────────────────────────────────────────────── */
+
+if (jsonOut) {
+  console.log(JSON.stringify({ scanned, total: findings.length, findings }, null, 2));
+} else {
+  const byLevel = { "🚫": [], "⚠️": [] };
+  for (const f of findings) (byLevel[f.level] ||= []).push(f);
+
+  if (!quiet) {
+    console.log(`\nZTOCC 设计体系检查 — ${scanned} 个文件，${findings.length} 处问题\n`);
+  }
+
+  for (const level of ["🚫", "⚠️"]) {
+    const list = byLevel[level] || [];
+    if (!list.length) continue;
+    console.log(`${level} ${level === "🚫" ? "必须修" : "建议修"}（${list.length}）`);
+    const grouped = new Map();
+    for (const f of list) {
+      if (!grouped.has(f.rule)) grouped.set(f.rule, []);
+      grouped.get(f.rule).push(f);
+    }
+    for (const [rule, items] of grouped) {
+      console.log(`\n  [${rule}] ${items[0].title} — ${items[0].message}`);
+      for (const it of items.slice(0, 12)) {
+        console.log(`    ${it.file}:${it.line}  ${it.snippet}`);
+      }
+      if (items.length > 12) console.log(`    …还有 ${items.length - 12} 处`);
+    }
+    console.log("");
+  }
+
+  if (!findings.length && !quiet) {
+    console.log("✅ 未发现违规项。注意：本工具只查硬编码色值与数值，不查布局、视觉重心与交互状态，那些仍需人工评审。\n");
+  }
+}
+
+// 用 exitCode 而不是 process.exit：管道输出是异步写，硬退会截断 --json
+process.exitCode = findings.some((f) => f.level === "🚫") ? 1 : 0;

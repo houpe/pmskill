@@ -1,0 +1,114 @@
+/* ============================================================
+   ZTOCC 移动端 token（uni-app / 小程序）
+   来源：ztocc-wx-webapp 静态扫源码  2026-12-04
+   用法：App.vue 的 <style> 里 @import '@/styles/globals.mobile.css';
+        或放进 src/assets/ 一起引入
+   规范值以本文件为准；带「现状」注释的是线上实际值，不要照抄
+   ============================================================ */
+
+page {
+  /* ── 品牌 ── */
+  --ztocc-brand: #01BEBE;              /* 规范值（与客户门户根变量一致；桌面框架目标 #00BEBE）；现状多为 #00B9B9，见 M1 */
+  --ztocc-brand-live: #00B9B9;         /* 线上主力值，仅作对照，不要用于新代码 */
+  --ztocc-brand-light: #4ED5CC;        /* 渐变起点 / hover */
+  --ztocc-brand-bright: #00DDDD;       /* 现状渐变起点，建议替换为 --ztocc-brand-light */
+  --ztocc-brand-gradient: linear-gradient(270deg, var(--ztocc-brand-light) 0%, var(--ztocc-brand) 100%);
+
+  /* ── 文字 ── */
+  --ztocc-text: rgba(0, 0, 0, 0.8);
+  --ztocc-text-secondary: rgba(0, 0, 0, 0.4);
+  --ztocc-text-placeholder: #C0C4CC;
+  --ztocc-text-uni-base: #303133;
+  --ztocc-text-uni-regular: #606266;
+  --ztocc-text-uni-secondary: #909399;
+  --ztocc-text-inverse: #FFFFFF;
+
+  /* ── 语义色（规范值）── */
+  --ztocc-red: #F00000;
+  --ztocc-success: #00B90B;            /* 现状 #4CD964（uni-ui 默认），见 M2 */
+  --ztocc-warning: #FF7300;            /* 现状 #F0AD4E */
+  --ztocc-error: #F00000;              /* 现状 #DD524D */
+  --ztocc-info: #909399;
+
+  /* ── 背景 / 边框 ── */
+  --ztocc-bg-page: #F5F5F5;            /* 现状 #F2F2F2，见 M3 */
+  --ztocc-bg-card: #FFFFFF;
+  --ztocc-bg-grey: #F5F5F5;
+  --ztocc-bg-hover: #F1F1F1;
+  --ztocc-mask: rgba(0, 0, 0, 0.4);    /* 移动端有意保留 0.4；PC 门户是 0.5 */
+  --ztocc-border: #DCDFE6;
+  --ztocc-border-light: #E4E7ED;
+  --ztocc-border-lighter: #EBEEF5;
+  --ztocc-border-extra-light: #F2F6FC;
+
+  /* ── 字号（rpx，收敛五档 + 数字两档）── */
+  --ztocc-fs-mini: 20rpx;              /* 角标 10px */
+  --ztocc-fs-sm: 24rpx;                /* 次要 12px */
+  --ztocc-fs-base: 28rpx;              /* 正文 14px */
+  --ztocc-fs-md: 32rpx;                /* 小标题 16px */
+  --ztocc-fs-lg: 36rpx;                /* 页面标题 18px */
+  --ztocc-fs-number: 64rpx;            /* 金额 32px */
+  --ztocc-fs-number-xl: 120rpx;        /* 核心数字 60px */
+
+  /* ── 行高 ── */
+  --ztocc-lh-tight: 40rpx;
+  --ztocc-lh-base: 56rpx;
+  --ztocc-lh-button: 88rpx;
+
+  /* ── 间距（8rpx = 4px 基数）── */
+  --ztocc-sp-1: 8rpx;
+  --ztocc-sp-2: 16rpx;
+  --ztocc-sp-3: 24rpx;
+  --ztocc-sp-4: 32rpx;                 /* 页面左右边距 */
+  --ztocc-sp-5: 40rpx;
+  --ztocc-sp-6: 48rpx;
+
+  /* ── 圆角（三档）── */
+  --ztocc-radius-sm: 8rpx;             /* 小控件，= PC 4px */
+  --ztocc-radius-card: 20rpx;
+  --ztocc-radius-pill: 44rpx;          /* 胶囊，= 按钮高一半 */
+
+  /* ── 控件尺寸 ── */
+  --ztocc-h-button: 88rpx;             /* 44px = iOS 最小点击区 */
+  --ztocc-h-tag: 56rpx;
+  --ztocc-icon-sm: 32rpx;
+  --ztocc-icon-md: 40rpx;
+}
+
+/* ── 数字字体（金额、运单号）── */
+.ztocc-number {
+  font-family: 'DIN Alternate-Bold', 'DIN Alternate', sans-serif;
+  font-weight: 700;
+}
+
+/* ── 安全区（底部固定按钮必须加）── */
+.ztocc-safe-bottom {
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ── 按钮基线 ── */
+.ztocc-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--ztocc-h-button);
+  border-radius: var(--ztocc-radius-pill);
+  font-size: var(--ztocc-fs-base);
+  background: var(--ztocc-brand);
+  color: #FFFFFF;
+}
+
+/* ── 卡片基线 ── */
+.ztocc-card {
+  padding: var(--ztocc-sp-2);
+  border-radius: var(--ztocc-radius-card);
+  background: var(--ztocc-bg-card);
+}
+
+/* ── 单行省略 / 多行省略 ── */
+.ztocc-ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

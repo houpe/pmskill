@@ -1,0 +1,592 @@
+#!/usr/bin/env python3
+"""install.sh 的聚焦行为测试：真实 oh-my-opencode-slim CLI + 仓库真实 bundle。
+
+HOME、XDG_*、OPENCODE_CONFIG_DIR、SKILLS_HOME、TMPDIR、工作目录全部隔离在临时区，
+不会碰本机真实安装。
+
+    python3 -m unittest discover -s tests -v
+    OH_MY_CLI_JS=/path/to/oh-my-opencode-slim/dist/cli/index.js \
+        python3 -m unittest discover -s tests -v
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+INSTALL_SH = REPO / "install.sh"
+PACKAGES = REPO / "packages"
+BASH = "/bin/bash"
+NODE = shutil.which("node")
+
+
+def resolve_cli():
+    explicit = os.environ.get("OH_MY_CLI_JS")
+    if explicit:
+        path = Path(explicit).expanduser()
+        if not path.is_file():
+            raise RuntimeError(f"OH_MY_CLI_JS 指向的 CLI 不存在：{path}")
+        return [str(NODE), str(path)]
+    for candidate in (
+        REPO / "node_modules/oh-my-opencode-slim/dist/cli/index.js",
+        REPO / "node_modules/.bin/oh-my-opencode-slim",
+    ):
+        if candidate.is_file():
+            return [str(NODE), str(candidate)] if candidate.suffix == ".js" else [str(candidate)]
+    found = shutil.which("oh-my-opencode-slim")
+    if found:
+        return [found]
+    raise unittest.SkipTest(
+        "找不到真实的 oh-my-opencode-slim CLI：设置 OH_MY_CLI_JS 指向 dist/cli/index.js，"
+        "或在本仓库装好 oh-my-opencode-slim（node_modules/.bin），或加入 PATH。"
+    )
+
+
+CLI_CMD = resolve_cli()
+CLI = " ".join(CLI_CMD)
+# 默认版本直接从 install.sh 读，避免测试和脚本各写一份
+LATEST = dict(re.findall(r'(\w+)\) ID="cher/\w+"; LATEST="([^"]+)"', INSTALL_SH.read_text()))
+
+# install.sh 走本地 bundle 时要用的外部命令（用于构造无 bunx 的 PATH）
+NEEDED_BINARIES = [
+    "bash", "node", "curl", "grep", "wc", "tr", "mktemp", "rm", "mkdir",
+    "cp", "mv", "cmp", "find", "tar", "perl", "cat", "dirname", "head",
+    "sed", "sort", "env", "chmod", "ln", "uname", "sleep", "xargs",
+]
+
+
+def version_key(version):
+    return [int(part) for part in version.split(".")]
+
+
+def previous_version(agent):
+    older = [v for v in (p.stem for p in (PACKAGES / agent).glob("*.json")) if version_key(v) < version_key(LATEST[agent])]
+    if not older:
+        raise AssertionError(f"仓库缺少 {agent} 的旧版本 bundle（{LATEST[agent]} 之前），升级用例无法用真实文件")
+    return sorted(older, key=version_key)[-1]
+
+
+class InstallTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="ocr-install-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = self.tmp / "repo"
+        shutil.copytree(PACKAGES, self.repo / "packages")
+        shutil.copy2(INSTALL_SH, self.repo / "install.sh")
+        self.home = self.mkdir("home")
+        self.config = self.mkdir("home/.config/opencode")
+        self.data_home = self.mkdir("home/.local/share")
+        self.tmpdir = self.mkdir("tmp")
+        self.cwd = self.mkdir("work")
+        self.skills = self.mkdir("skills")
+        self.bin = self.mkdir("bin")
+        self.write_preset()
+
+    # ---- 夹具 ----------------------------------------------------------
+    def mkdir(self, rel):
+        path = self.tmp / rel
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def bundle(self, agent, version=None):
+        return self.repo / "packages" / agent / f"{version or LATEST[agent]}.json"
+
+    def write_preset(self, preset="openai"):
+        (self.config / "oh-my-opencode-slim.jsonc").write_text(
+            json.dumps({"preset": preset, "presets": {preset: {}}}) + "\n"
+        )
+
+    def rewrite_bundle(self, agent, version, mutate):
+        data = json.loads(self.bundle(agent, version).read_text())
+        mutate(data["manifest"])
+        self.bundle(agent, version).write_text(json.dumps(data, ensure_ascii=False))
+
+    def preinstall_skills(self, skills_home=None):
+        root = Path(skills_home) if skills_home else self.skills
+        for name in ("ui-ux-pro-max", "impeccable"):
+            (root / name).mkdir(parents=True, exist_ok=True)
+            (root / name / "SKILL.md").write_text(f"# {name}\n")
+
+    def corrupt_bundle(self, agent, source_version, target_version, mutate):
+        # 损坏夹具：仅用于失败路径，版本号故意前进以触发 update-file
+        data = json.loads(self.bundle(agent, source_version).read_text())
+        data["manifest"]["version"] = target_version
+        mutate(data["manifest"])
+        self.bundle(agent, target_version).write_text(json.dumps(data, ensure_ascii=False))
+
+    def env(self, **extra):
+        env = {
+            # 真实用户是 UTF-8 locale；bash 3.2 会把它后面紧跟的全角标点并进变量名
+            "LANG": "en_US.UTF-8",
+            "LC_ALL": "en_US.UTF-8",
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.config.parent),
+            "XDG_DATA_HOME": str(self.data_home),
+            "OPENCODE_CONFIG_DIR": str(self.config),
+            "TMPDIR": str(self.tmpdir),
+            "SKILLS_HOME": str(self.skills),
+            "CLI": CLI,
+            "PATH": os.environ["PATH"],
+        }
+        env.update(extra)
+        return env
+
+    def install(self, version=None, agent="cher", stdin=None, **extra):
+        env = self.env(**extra)
+        env["OCR_AGENT"] = agent
+        if version:
+            env["VERSION"] = version
+        command = [BASH] if stdin is not None else [BASH, str(self.repo / "install.sh")]
+        return subprocess.run(command, cwd=str(self.cwd), env=env, input=stdin,
+                              capture_output=True, text=True, errors="replace", timeout=180)
+
+    def cli(self, *args, **extra):
+        return subprocess.run(CLI_CMD + ["marketplace", *args], cwd=str(self.cwd),
+                              env=self.env(**extra), capture_output=True, text=True, errors="replace", timeout=120)
+
+    # ---- 断言辅助 ------------------------------------------------------
+    def store(self):
+        return self.data_home / "opencode/storage/oh-my-opencode-slim/marketplace"
+
+    def shown(self, agent="cher"):
+        result = self.cli("show", f"cher/{agent}")
+        return json.loads(result.stdout) if result.returncode == 0 else None
+
+    def installed_version(self, agent="cher"):
+        shown = self.shown(agent)
+        return shown["manifest"]["version"] if shown else None
+
+    def installed_digest(self, agent="cher"):
+        witness = json.loads(self.cli("list").stdout)
+        return next(item["digest"] for item in witness if item["manifest"]["id"] == f"cher/{agent}")
+
+    def enabled_agents(self):
+        config = json.loads((self.config / "oh-my-opencode-slim.jsonc").read_text())
+        marketplace = config["presets"][config["preset"]].get("marketplace", {})
+        removed = marketplace.get("agents_remove", [])
+        return [i for i in marketplace.get("agents", []) + marketplace.get("agents_add", []) if i not in removed]
+
+    def design_skill(self):
+        return self.skills / "ztocc-design" / "SKILL.md"
+
+    def design_block(self):
+        start, end = "<!-- bundle:start -->", "<!-- bundle:end -->"
+        prompt = json.loads(self.bundle("uier").read_text())["manifest"]["prompt"]
+        if start not in prompt or end not in prompt:
+            self.fail(f"{self.bundle('uier')} 还没有 {start} … {end} 标记（父会话待同步）")
+        return prompt.split(start, 1)[1].split(end, 1)[0].strip()
+
+    def assert_success(self, result):
+        self.assertEqual(result.returncode, 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}")
+        self.assertIn("装好了", result.stdout)
+
+    def assert_failed_cleanly(self, result, version, agent="cher"):
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertEqual(self.installed_version(agent), version)
+        self.assertIn(f"cher/{agent}", self.enabled_agents())
+
+    # ---- 安装 / 升级 ---------------------------------------------------
+    def test_fresh_install_uses_default_version(self):
+        self.assert_success(self.install())
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+        self.assertIn("cher/cher", self.enabled_agents())
+
+    def test_upgrade_from_real_previous_bundle(self):
+        self.assert_success(self.install(version=previous_version("cher")))
+        self.assert_success(self.install())
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+        self.assertIn("cher/cher", self.enabled_agents())
+        self.assertFalse((self.store() / f"packages/cher/cher/{previous_version('cher')}").exists())
+
+    def test_repeat_install_is_idempotent(self):
+        self.assert_success(self.install())
+        self.assert_success(self.install())
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+
+    def test_upgrade_promotes_uier_model_to_session(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(version=previous_version("uier"), agent="uier"))
+        self.assertEqual(self.shown("uier")["manifest"]["model"]["source"], "explicit")
+        self.assert_success(self.install(agent="uier"))
+        self.assertEqual(self.shown("uier")["manifest"]["model"], {"source": "session"})
+        self.assertIn("cher/uier", self.enabled_agents())
+
+    # ---- 非破坏性边界 --------------------------------------------------
+    def test_corrupt_bundle_keeps_old_version(self):
+        self.assert_success(self.install(version=previous_version("cher")))
+        self.bundle("cher").write_text("{ 不是 json")
+        result = self.install()
+        self.assert_failed_cleanly(result, previous_version("cher"))
+        self.assertIn("bundle", result.stderr)
+
+    def test_bundle_id_mismatch_rejected(self):
+        self.assert_success(self.install(version=previous_version("cher")))
+        self.rewrite_bundle("cher", LATEST["cher"], lambda m: m.update(id="cher/uier"))
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertEqual(self.installed_version(), previous_version("cher"))
+        self.assertIn("id", result.stderr)
+
+    def test_bundle_version_mismatch_rejected(self):
+        self.assert_success(self.install(version=previous_version("cher")))
+        self.rewrite_bundle("cher", LATEST["cher"], lambda m: m.update(version="9.9.9"))
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertEqual(self.installed_version(), previous_version("cher"))
+
+    def test_schema_invalid_upgrade_keeps_digest_and_activation(self):
+        old = previous_version("cher")
+        self.assert_success(self.install(version=old))
+        digest_before = self.installed_digest()
+        self.rewrite_bundle("cher", LATEST["cher"], lambda m: m.pop("prompt"))
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertEqual(self.installed_version(), old)
+        self.assertEqual(self.installed_digest(), digest_before)
+        self.assertIn("cher/cher", self.enabled_agents())
+        self.assertEqual(self.cli("verify", "cher/cher").returncode, 0)
+
+    def test_same_version_different_content_conflicts(self):
+        old = previous_version("cher")
+        self.assert_success(self.install(version=old))
+        self.rewrite_bundle("cher", old, lambda m: m.update(prompt="同版本不同内容"))
+        self.assert_failed_cleanly(self.install(version=old), old)
+        self.assertEqual(self.cli("verify", "cher/cher").returncode, 0)
+
+    def test_refuses_downgrade(self):
+        self.assert_success(self.install())
+        self.assert_failed_cleanly(self.install(version=previous_version("cher")), LATEST["cher"])
+
+    def test_does_not_uninstall_other_ids(self):
+        legacy = self.tmp / "legacy.json"
+        data = json.loads(self.bundle("cher", previous_version("cher")).read_text())
+        data["manifest"]["id"] = "cher/ocr-reviewer"
+        legacy.write_text(json.dumps(data, ensure_ascii=False))
+        self.assertEqual(self.cli("import", str(legacy)).returncode, 0)
+        self.assertEqual(self.cli("enable", "cher/ocr-reviewer", "--user").returncode, 0)
+        self.assert_success(self.install())
+        self.assertIsNotNone(self.shown("ocr-reviewer"))
+        self.assertIn("cher/ocr-reviewer", self.enabled_agents())
+
+    # ---- ztocc-design 技能 ---------------------------------------------
+    def test_uier_installs_ztocc_design_skill(self):
+        block = self.design_block()
+        self.preinstall_skills()
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        text = self.design_skill().read_text()
+        self.assertTrue(text.startswith('---\nname: ztocc-design\ndescription: "'))
+        self.assertIn('\n---\n\n', text)
+        self.assertTrue(text.endswith(block + "\n"))
+        self.assertIn("ztocc-design", result.stdout)
+        self.assertEqual(self.enabled_agents(), ["cher/uier"])
+
+    def test_uier_100_does_not_install_design_skill(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(version=previous_version("uier"), agent="uier"))
+        self.assertFalse((self.skills / "ztocc-design").exists())
+
+    def test_cher_does_not_install_design_skill(self):
+        self.assert_success(self.install())
+        self.assertFalse((self.skills / "ztocc-design").exists())
+
+    def test_ztocc_design_repeat_install_is_idempotent(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        before = self.design_skill().read_text()
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertEqual(self.design_skill().read_text(), before)
+        self.assertIn("已存在且一致", result.stdout)
+
+    def test_ztocc_design_does_not_overwrite_custom_skill(self):
+        self.preinstall_skills()
+        custom = self.skills / "ztocc-design"
+        custom.mkdir()
+        (custom / "SKILL.md").write_text("# 自定义 ztocc-design\n")
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertEqual((custom / "SKILL.md").read_text(), "# 自定义 ztocc-design\n")
+        self.assertIn("未安装 ztocc-design", result.stderr)
+        self.assertNotIn("已更新", result.stdout + result.stderr)
+        self.assertNotIn("已安装到", result.stdout)
+
+    def test_ztocc_design_refuses_symlinked_skill(self):
+        self.preinstall_skills()
+        target = self.mkdir("symlink-target")
+        (target / "SKILL.md").write_text("keep\n")
+        (self.skills / "ztocc-design").symlink_to(target)
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertEqual((target / "SKILL.md").read_text(), "keep\n")
+        self.assertIn("符号链接", result.stderr)
+
+    def test_ztocc_design_updates_previous_managed_copy(self):
+        self.preinstall_skills()
+        skill = self.skills / "ztocc-design"
+        skill.mkdir()
+        (skill / "SKILL.md").write_text(
+            '---\nname: ztocc-design\ndescription: "old"\n---\n\n'
+            "<!-- generated by oh-my-opencode-slim uier install: ztocc-design -->\n旧内容\n"
+        )
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertIn("已更新", result.stdout)
+        self.assertNotIn("旧内容", self.design_skill().read_text())
+
+    # ---- 失败更新不得动已有技能 ----------------------------------------
+    def managed_skill(self, text="旧内容\n"):
+        skill = self.skills / "ztocc-design"
+        skill.mkdir()
+        (skill / "SKILL.md").write_text(
+            '---\nname: ztocc-design\ndescription: "old"\n---\n\n'
+            "<!-- generated by oh-my-opencode-slim uier install: ztocc-design -->\n" + text
+        )
+        return skill / "SKILL.md"
+
+    def test_schema_invalid_upgrade_keeps_design_skill(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        before = self.design_skill().read_text()
+        self.corrupt_bundle("uier", LATEST["uier"], "9.9.9", lambda m: m.pop("displayName"))
+        result = self.install(version="9.9.9", agent="uier")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.design_skill().read_text(), before)
+        self.assertEqual(self.installed_version("uier"), LATEST["uier"])
+
+    def test_downgrade_keeps_design_skill(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        before = self.design_skill().read_text()
+        self.assertNotEqual(self.install(version=previous_version("uier"), agent="uier").returncode, 0)
+        self.assertEqual(self.design_skill().read_text(), before)
+
+    def test_malformed_marker_fails_before_registry(self):
+        self.preinstall_skills()
+        self.rewrite_bundle("uier", LATEST["uier"], lambda m: m.update(prompt=m["prompt"].replace("<!-- bundle:end -->", "")))
+        result = self.install(agent="uier")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("标记", result.stderr)
+        self.assertIsNone(self.installed_version("uier"))
+        self.assertFalse((self.skills / "ztocc-design").exists())
+
+    def test_verify_failure_keeps_design_skill(self):
+        self.preinstall_skills()
+        skill = self.managed_skill()
+        shim = self.shim("verify", 'echo \'[{"id":"cher/uier","version":"0.0.1","valid":true}]\'\nexit 0')
+        result = self.install(agent="uier", CLI=shim)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("旧内容", skill.read_text())
+
+    def test_status_failure_keeps_design_skill(self):
+        self.preinstall_skills()
+        skill = self.managed_skill()
+        shim = self.shim("status", 'echo \'{"diagnostics":["注入的 status 失败"]}\'\nexit 1')
+        result = self.install(agent="uier", CLI=shim)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("旧内容", skill.read_text())
+
+    # ---- 标记块版本契约 ------------------------------------------------
+    @staticmethod
+    def _without_block(manifest):
+        start, end = "<!-- bundle:start -->", "<!-- bundle:end -->"
+        prompt = manifest["prompt"]
+        from_, to = prompt.index(start), prompt.index(end) + len(end)
+        manifest["prompt"] = prompt[:from_] + prompt[to:]
+
+    @staticmethod
+    def _duplicate_block(manifest):
+        start, end = "<!-- bundle:start -->", "<!-- bundle:end -->"
+        prompt = manifest["prompt"]
+        from_, to = prompt.index(start), prompt.index(end) + len(end)
+        manifest["prompt"] = prompt + "\n" + prompt[from_:to]
+
+    @staticmethod
+    def _reverse_markers(manifest):
+        start, end = "<!-- bundle:start -->", "<!-- bundle:end -->"
+        prompt = manifest["prompt"]
+        from_, to = prompt.index(start), prompt.index(end) + len(end)
+        manifest["prompt"] = prompt[:from_] + end + prompt[from_ + len(start):to - len(end)] + start + prompt[to:]
+
+    def test_legit_bundle_without_block_is_rejected(self):
+        # 合法 schema 但没有块 → 不能当旧包静默成功
+        self.preinstall_skills()
+        self.rewrite_bundle("uier", LATEST["uier"], self._without_block)
+        result = self.install(agent="uier")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("标记", result.stderr)
+        self.assertIsNone(self.installed_version("uier"))
+        self.assertFalse((self.skills / "ztocc-design").exists())
+
+    def test_stripped_upgrade_keeps_old_registry_and_skill(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        before = self.design_skill().read_text()
+        self.corrupt_bundle("uier", LATEST["uier"], "1.0.2", self._without_block)
+        result = self.install(version="1.0.2", agent="uier")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.installed_version("uier"), LATEST["uier"])
+        self.assertEqual(self.design_skill().read_text(), before)
+
+    def test_duplicate_markers_keep_old_registry_and_skill(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        before = self.design_skill().read_text()
+        self.corrupt_bundle("uier", LATEST["uier"], "1.0.2", self._duplicate_block)
+        result = self.install(version="1.0.2", agent="uier")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.installed_version("uier"), LATEST["uier"])
+        self.assertEqual(self.design_skill().read_text(), before)
+
+    def test_reversed_markers_keep_old_registry_and_skill(self):
+        self.preinstall_skills()
+        self.assert_success(self.install(agent="uier"))
+        before = self.design_skill().read_text()
+        self.corrupt_bundle("uier", LATEST["uier"], "1.0.2", self._reverse_markers)
+        result = self.install(version="1.0.2", agent="uier")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.installed_version("uier"), LATEST["uier"])
+        self.assertEqual(self.design_skill().read_text(), before)
+
+    # ---- skills 目录 ---------------------------------------------------
+    def test_design_skill_uses_xdg_default(self):
+        xdg = self.mkdir("xdg")
+        (xdg / "opencode").mkdir(parents=True, exist_ok=True)
+        (xdg / "opencode" / "oh-my-opencode-slim.jsonc").write_text(
+            json.dumps({"preset": "openai", "presets": {"openai": {}}}) + "\n"
+        )
+        self.preinstall_skills(xdg / "opencode" / "skills")
+        result = self.install(agent="uier", SKILLS_HOME="", OPENCODE_CONFIG_DIR="", XDG_CONFIG_HOME=str(xdg))
+        self.assert_success(result)
+        self.assertTrue((xdg / "opencode/skills/ztocc-design/SKILL.md").is_file())
+
+    def test_design_skill_prefers_opencode_config_dir(self):
+        custom = self.mkdir("custom-config")
+        (custom / "oh-my-opencode-slim.jsonc").write_text(
+            json.dumps({"preset": "openai", "presets": {"openai": {}}}) + "\n"
+        )
+        self.preinstall_skills(custom / "skills")
+        result = self.install(agent="uier", SKILLS_HOME="", OPENCODE_CONFIG_DIR=str(custom))
+        self.assert_success(result)
+        self.assertTrue((custom / "skills/ztocc-design/SKILL.md").is_file())
+
+    def test_compatible_dir_custom_skill_not_overwritten(self):
+        self.preinstall_skills()
+        agents_skill = self.home / ".agents/skills/ztocc-design"
+        agents_skill.mkdir(parents=True)
+        (agents_skill / "SKILL.md").write_text("# 自定义 agents 技能\n")
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertEqual((agents_skill / "SKILL.md").read_text(), "# 自定义 agents 技能\n")
+        self.assertFalse((self.skills / "ztocc-design").exists())
+        self.assertIn("未覆盖", result.stderr)
+
+    # ---- 失败不能被吞 --------------------------------------------------
+    def test_status_failure_is_not_swallowed(self):
+        shim = self.shim("status", 'echo \'{"diagnostics":["cher/cher: 注入的 status 失败"]}\'\nexit 1')
+        result = self.install(CLI=shim)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertIn("marketplace status", result.stderr)
+
+    def test_enable_failure_without_preset(self):
+        (self.config / "oh-my-opencode-slim.jsonc").unlink()
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertIn("preset", result.stderr)
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+
+    def shim(self, command, body):
+        path = self.bin / f"shim-{command}"
+        path.write_text(f'#!/bin/sh\nif [ "$1" = "marketplace" ] && [ "$2" = "{command}" ]; then\n{body}\nfi\nexec {CLI} "$@"\n')
+        path.chmod(0o755)
+        return str(path)
+
+    def test_verify_wrong_version_is_not_success(self):
+        shim = self.shim("verify", 'echo \'[{"id":"cher/cher","version":"0.0.1","valid":true}]\'\nexit 0')
+        result = self.install(CLI=shim)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertIn("verify 结果与目标不符", result.stderr)
+
+    def test_status_ok_but_not_enabled_is_not_success(self):
+        shim = self.shim("status", 'echo \'{"desiredPackageIds":[],"verifications":[]}\'\nexit 0')
+        result = self.install(CLI=shim)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertIn("没有在用户配置里启用", result.stderr)
+
+    # ---- CLI 选择 ------------------------------------------------------
+    def isolated_path(self, with_npx=True):
+        for name in NEEDED_BINARIES:
+            target = shutil.which(name)
+            if target and not (self.bin / name).exists():
+                (self.bin / name).symlink_to(target)
+        if with_npx and not (self.bin / "npx").exists():
+            (self.bin / "npx").write_text(
+                f'#!/bin/sh\necho "$@" >> "{self.tmp}/npx.log"\nshift 1\nexec {CLI} "$@"\n'
+            )
+            (self.bin / "npx").chmod(0o755)
+        return str(self.bin)
+
+    def test_falls_back_to_npx_without_bunx(self):
+        result = self.install(CLI="", PATH=self.isolated_path())
+        self.assert_success(result)
+        self.assertIn("oh-my-opencode-slim marketplace import", (self.tmp / "npx.log").read_text())
+
+    def test_explicit_cli_override_works(self):
+        self.assert_success(self.install(PATH=self.isolated_path(with_npx=False)))
+
+    def test_cli_wrapper_with_spaced_target_path(self):
+        cli_js = Path(CLI_CMD[-1])
+        if cli_js.suffix != ".js":
+            self.skipTest("当前 CLI 入口不是 dist/cli/index.js，跳过 wrapper 用例")
+        target = self.mkdir("cli space")
+        (target / "node_modules").symlink_to(cli_js.parents[3])  # 依赖仍从真实 node_modules 解析
+        shutil.copytree(cli_js.parent, target / "dist")
+        wrapper = self.bin / "omocli"
+        wrapper.write_text(f'#!/bin/sh\nexec "{NODE}" "{target / "dist" / "index.js"}" "$@"\n')
+        wrapper.chmod(0o755)
+        self.assert_success(self.install(CLI=str(wrapper)))
+
+    def test_curl_pipe_bash_remote_path(self):
+        source = self.bundle("cher")
+        fake_curl = self.bin / "curl"
+        fake_curl.write_text(
+            "#!/bin/sh\nout=\"\"\nurl=\"\"\nprev=\"\"\n"
+            "for a in \"$@\"; do\n  [ \"$prev\" = \"-o\" ] && out=\"$a\"\n"
+            "  case \"$a\" in http*) url=\"$a\" ;; esac\n  prev=\"$a\"\ndone\n"
+            f"case \"$url\" in\n  *packages/cher/{LATEST['cher']}.json) cp \"{source}\" \"$out\" ;;\n  *) exit 22 ;;\nesac\n"
+        )
+        fake_curl.chmod(0o755)
+        result = self.install(stdin=INSTALL_SH.read_text(), PATH=self.isolated_path())
+        self.assert_success(result)
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+
+    # ---- uier 提示 -----------------------------------------------------
+    def test_uier_session_bundle_mentions_inheritance(self):
+        self.preinstall_skills()
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertIn("继承当前会话", result.stdout)
+        self.assertNotIn("不是继承会话", result.stdout)
+
+    def test_uier_explicit_bundle_does_not_claim_inheritance(self):
+        self.preinstall_skills()
+        result = self.install(version=previous_version("uier"), agent="uier")
+        self.assert_success(result)
+        self.assertNotIn("继承当前会话", result.stdout)
+        self.assertIn("不是继承会话", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

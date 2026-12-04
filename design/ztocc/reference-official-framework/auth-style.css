@@ -1,0 +1,195 @@
+.auth-heading h2 {
+  margin: 0;
+  color: #12293e;
+  font-size: 26px;
+  line-height: 34px;
+}
+
+.auth-heading p {
+  margin: 4px 0 0;
+  color: #7a8ca0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.login-tabs {
+  display: flex;
+  gap: 24px;
+  height: 40px;
+  margin-top: 34px;
+  border-bottom: 1px solid #e7eef3;
+}
+
+.login-tabs button {
+  position: relative;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  color: #8a9bae;
+  background: transparent;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.login-tabs button.active {
+  color: #00bebe;
+  font-weight: 600;
+}
+
+.login-tabs button.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -13px;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #00bebe;
+  content: '';
+}
+
+.auth-form {
+  margin-top: 26px;
+}
+
+.auth-field {
+  height: 52px;
+  margin-bottom: 16px;
+}
+
+.auth-field :deep(.el-input__wrapper) {
+  height: 52px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #f3f7fa;
+  box-shadow: 0 0 0 1px transparent;
+  transition: box-shadow 160ms ease;
+}
+
+.auth-field :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px rgb(0 190 190 / 24%);
+}
+
+.auth-field :deep(.el-input__inner) {
+  color: #12293e;
+  font-size: 14px;
+}
+
+.auth-field :deep(.el-input__inner::placeholder) {
+  color: #9aabb9;
+}
+
+.input-prefix {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #8a9bae;
+  font-size: 16px;
+}
+
+.phone-prefix {
+  color: #12293e;
+  font-size: 14px;
+}
+
+.field-divider {
+  width: 1px;
+  height: 18px;
+  background: #dce6ed;
+}
+
+.field-icon {
+  color: #8a9bae;
+  font-size: 16px;
+}
+
+.code-send {
+  height: 32px;
+  padding: 0 0 0 14px;
+  border: 0;
+  border-left: 1px solid #dce6ed;
+  color: #00bebe;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.code-send:disabled {
+  color: #9aabb9;
+  cursor: not-allowed;
+}
+
+.auth-submit.el-button {
+  width: 100%;
+  height: 52px;
+  margin: 18px 0 0;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--ztocc-color);
+  box-shadow: 0 6px 16px rgb(0 153 158 / 30%);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 6px;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.auth-submit.el-button:hover,
+.auth-submit.el-button:focus {
+  color: #fff;
+  background: var(--ztocc-color);
+  box-shadow: 0 8px 20px rgb(0 153 158 / 36%);
+  transform: translateY(-1px);
+}
+
+.auth-submit.el-button:active {
+  transform: translateY(0);
+}
+
+.auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+  color: #7a8ca0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.auth-links a {
+  color: #00bebe;
+  text-decoration: none;
+}
+
+.auth-links button {
+  padding: 0;
+  border: 0;
+  color: #7a8ca0;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.auth-links a:hover,
+.auth-links button:hover {
+  text-decoration: underline;
+}
+
+.login-tabs button:focus-visible,
+.code-send:focus-visible,
+.auth-links a:focus-visible,
+.auth-links button:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid rgb(0 190 190 / 35%);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-field :deep(.el-input__wrapper),
+  .auth-submit.el-button {
+    transition: none;
+  }
+}

@@ -1,0 +1,101 @@
+"""检查实际发布清单；模型输出另用 tests/evals 里的样例验证。"""
+import json
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def latest(agent):
+    versions = (ROOT / 'packages' / agent).glob('*.json')
+    path = max(versions, key=lambda p: tuple(map(int, p.stem.split('.'))))
+    return json.loads(path.read_text(encoding='utf-8'))['manifest']
+
+
+def bundle_text():
+    guide = (ROOT / 'DESIGN.md').read_text(encoding='utf-8')
+    start, end = '<!-- bundle:start -->', '<!-- bundle:end -->'
+    return guide.split(start, 1)[1].split(end, 1)[0]
+
+
+class ManifestTests(unittest.TestCase):
+    def test_inherit_session(self):
+        for agent in ('cher', 'uier'):
+            with self.subTest(agent=agent):
+                self.assertEqual(latest(agent)['model'], {'source': 'session'})
+
+    def test_ztocc_reference_ships_with_uier(self):
+        # A marketplace install has no access to this repo's DESIGN.md.
+        prompt = latest('uier')['prompt']
+        for host in ('ztocc.com/home', 'jt.ztocc.com/dashboard', 'my.ztocc.com/'):
+            self.assertTrue(host in prompt, f'安装包里找不到实测来源 {host}')
+        guide = (ROOT / 'DESIGN.md').read_text(encoding='utf-8')
+        start, end = '<!-- bundle:start -->', '<!-- bundle:end -->'
+        for text in (guide, prompt):
+            self.assertEqual(text.count(start), 1)
+            self.assertEqual(text.count(end), 1)
+        reference = guide.split(start, 1)[1].split(end, 1)[0].strip()
+        self.assertEqual(prompt.split(start, 1)[1].split(end, 1)[0].strip(), reference)
+
+    def test_reference_covers_authenticated_products(self):
+        # A login-only bundle offers no usable reference for either order table.
+        prompt = latest('uier')['prompt']
+        for item in ('/app/#/scanning/manage', '/#/logisticsTracking/orderInquiry',
+                     'el-table-v2', '#4ED5CC'):
+            with self.subTest(item=item):
+                self.assertTrue(item in prompt, f'分发给 agent 的规则缺少 {item}')
+
+    def test_uier_requires_name(self):
+        routes = latest('uier')['routing']['delegateWhen']
+        self.assertTrue(routes)
+        for route in routes:
+            self.assertRegex(route.lower(), r'\buser\b.*\bnam(?:e|es|ed)\b.*\buier\b')
+
+    def test_no_preset_result(self):
+        prompt = latest('uier')['prompt']
+        self.assertFalse('改动文件新增 0 个' in prompt, '不能预设类型检查的结果')
+
+    def test_review_both_layers(self):
+        prompt = latest('cher')['prompt']
+        self.assertTrue('diff --cached' in prompt, '工作区审查不能只看未暂存改动')
+        self.assertFalse('才动手，且只修' in prompt, '只读审查不能兼任修复')
+
+    def test_mobile_reference_ships(self):
+        # 小程序是独立体系：入仓的是目标值和现状标注，不是桌面端缩放。
+        root = ROOT / 'design' / 'ztocc' / 'mobile'
+        tokens = json.loads((root / 'ztocc-tokens.mobile.json').read_text(encoding='utf-8'))
+        css = (root / 'globals.mobile.css').read_text(encoding='utf-8')
+        self.assertEqual(tokens['brand']['canonical'], '#01BEBE')
+        self.assertEqual(tokens['color']['bg']['page'], '#F2F2F2')
+        self.assertIn('#00BEBE', tokens['brand']['canonicalNote'])
+        self.assertIn('--ztocc-bg-page: #F5F5F5', css)
+        self.assertIn('--ztocc-h-button: 88rpx', css)
+        self.assertIn('env(safe-area-inset-bottom)', css)
+        for path in root.iterdir():
+            if path.is_file():
+                text = path.read_text(encoding='utf-8')
+                self.assertNotRegex(text, r'/(?:Users|home)/', f'{path.name} 不能带个人绝对路径')
+                self.assertNotIn('与 PC 权威值一致', text, f'{path.name} 与桌面 #00BEBE 的表述冲突')
+        self.assertIn('有意差异', (root / 'ztocc-tokens.mobile.json').read_text(encoding='utf-8'))
+
+    def test_mobile_rules_reach_agents(self):
+        bundle = bundle_text()
+        for item in ('uni-ui', '28rpx', '88rpx', '#01BEBE', '375'):
+            with self.subTest(item=item):
+                self.assertIn(item, bundle)
+
+    def test_non_ztocc_projects_get_reference_not_defects(self):
+        # 项目不是 ZTOCC 时仍要能提修改建议，但不能把 ZTOCC 规则当缺陷判据。
+        bundle = bundle_text()
+        self.assertIn('非 ZTOCC', bundle)
+        self.assertIn('项目自身', bundle)
+
+    def test_invariant_count(self):
+        prompt = latest('cher')['prompt']
+        rows = re.findall(r'^\| ([A-I]\d+) \|', prompt, re.M)
+        self.assertEqual(len(set(rows)), len(rows))
+        for text in (prompt, (ROOT / 'README.md').read_text(encoding='utf-8')):
+            counts = re.findall(r'(?:业务不变式[（ ]*(\d+) 条|(\d+) 条业务不变式)', text)
+            self.assertEqual({int(a or b) for a, b in counts}, {len(rows)})

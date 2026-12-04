@@ -1,0 +1,312 @@
+{
+ "$schema": "https://design-tokens.github.io/community-group/format/",
+ "$description": "ZTOCC 设计体系 token，DTCG 兼容简表（非正式 DTCG 规范校验；由 ztocc-tokens.json 转换，2026-12-04）",
+ "brand": {
+  "primary": {
+   "$value": "#00BEBE",
+   "$type": "color",
+   "$description": "ztocc.com 导航底色与主按钮；jt 中台 .el-button 计算样式 backgroundColor"
+  },
+  "primaryAlt": {
+   "$value": "#00B9B9",
+   "$type": "color",
+   "$description": "jt 中台 .el-button--primary 计算样式"
+  },
+  "primaryPortal": {
+   "$value": "#01BEBE",
+   "$type": "color",
+   "$description": "my.ztocc.com --el-color-primary 覆写值"
+  },
+  "ink": {
+   "$value": "#00263C",
+   "$type": "color",
+   "$description": "jt 中台侧边栏背景色（采集时 sidebar 宽度 220px）"
+  },
+  "deep": {
+   "$value": "#004B64",
+   "$type": "color",
+   "$description": "ztocc.com 底部查询条背景色"
+  },
+  "tint": {
+   "$value": "#F3F9FE",
+   "$type": "color",
+   "$description": "三站共用的浅色页面底 / 区块底"
+  },
+  "canvas": {
+   "$value": "#F9F9F9",
+   "$type": "color",
+   "$description": "jt 中台内容区底色（与 #F3F9FE 并存，按模块不同）"
+  },
+  "card": {
+   "$value": "#FFFFFF",
+   "$type": "color",
+   "$description": "三站卡片/面板底色均为纯白"
+  },
+  "tertiarySurface": {
+   "$value": "#E4EEF6",
+   "$type": "color",
+   "$description": "my 站页签未选中底、小标签底、侧栏选中底；仅 my 站，jt 未用"
+  },
+  "color": {
+   "$value": "#00BEBE",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-2": {
+   "$value": "#24C7C2",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-3": {
+   "$value": "#AFF1E8",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-4": {
+   "$value": "#7CE3D9",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-5": {
+   "$value": "#4ED5CC",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-6": {
+   "$value": "#E8FFFB",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-7": {
+   "$value": "#00999E",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-8": {
+   "$value": "#007A83",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-9": {
+   "$value": "#005D68",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "color-10": {
+   "$value": "#00424D",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  },
+  "light-8": {
+   "$value": "#D7F8F4",
+   "$type": "color",
+   "$description": "官方 10 级色阶"
+  }
+ },
+ "color": {
+  "red": {
+   "$value": "#F00000",
+   "$type": "color"
+  },
+  "orange": {
+   "$value": "#FF7300",
+   "$type": "color"
+  },
+  "yellow": {
+   "$value": "#FFDE00",
+   "$type": "color"
+  },
+  "green": {
+   "$value": "#00B90B",
+   "$type": "color"
+  },
+  "sea-blue": {
+   "$value": "#0092FF",
+   "$type": "color"
+  },
+  "text-primary": {
+   "$value": "#303133",
+   "$type": "color"
+  },
+  "text-regular": {
+   "$value": "rgba(0,0,0,0.8)",
+   "$type": "color"
+  },
+  "text-secondary": {
+   "$value": "#909399",
+   "$type": "color"
+  },
+  "text-placeholder": {
+   "$value": "#A8ABB2",
+   "$type": "color"
+  },
+  "text-onBrand": {
+   "$value": "#FFFFFF",
+   "$type": "color"
+  },
+  "text-marketingBody": {
+   "$value": "rgba(0,0,0,0.8)",
+   "$type": "color"
+  },
+  "border-base": {
+   "$value": "#DCDFE6",
+   "$type": "color"
+  },
+  "border-light": {
+   "$value": "#E4E7ED",
+   "$type": "color"
+  },
+  "border-lighter": {
+   "$value": "#EBEEF5",
+   "$type": "color"
+  },
+  "border-extraLight": {
+   "$value": "#F2F6FC",
+   "$type": "color"
+  },
+  "border-dark": {
+   "$value": "#D4D7DE",
+   "$type": "color"
+  },
+  "input-error-ring": {
+   "$value": "0 0 0 1px #FF0000 inset",
+   "$type": "shadow",
+   "$description": "表单校验错误态输入框"
+  },
+  "form-error-text": {
+   "$value": "#FF0000",
+   "$type": "color",
+   "$description": "错误文案与描边同色"
+  },
+  "disabled-text": {
+   "$value": "#A8ABB2",
+   "$type": "color",
+   "$description": "禁用态文字"
+  },
+  "empty-text": {
+   "$value": "rgba(0,0,0,0.8)",
+   "$type": "color",
+   "$description": "空态文案"
+  }
+ },
+ "dimension": {
+  "radius-base": {
+   "$value": "4px",
+   "$type": "dimension"
+  },
+  "radius-small": {
+   "$value": "2px",
+   "$type": "dimension"
+  },
+  "radius-round": {
+   "$value": "20px",
+   "$type": "dimension"
+  },
+  "radius-card": {
+   "$value": "8px",
+   "$type": "dimension"
+  },
+  "radius-marketingLarge": {
+   "$value": "16px / 18px / 24px",
+   "$type": "dimension"
+  },
+  "space-evidence": {
+   "$value": "ztocc.com 高频值 16/8/24/12/36/40；my.ztocc.com 高频 8/14/30/4/20/40；取 4 的倍数为统一标尺",
+   "$type": "number"
+  },
+  "size-headerHeight": {
+   "$value": "56px",
+   "$type": "dimension"
+  },
+  "size-sidebarWidth": {
+   "$value": "220px",
+   "$type": "dimension"
+  },
+  "size-containerMax": {
+   "$value": "1280px",
+   "$type": "dimension"
+  },
+  "empty-block-height": {
+   "$value": "210px",
+   "$type": "dimension",
+   "$description": "空态块高（min-height 110px）"
+  },
+  "error-text-size": {
+   "$value": "12px",
+   "$type": "dimension",
+   "$description": "错误文案字号"
+  }
+ },
+ "shadow": {
+  "light": {
+   "$value": "0 0 12px rgba(0, 0, 0, 0.12)",
+   "$type": "shadow"
+  }
+ },
+ "duration": {
+  "$type": "duration",
+  "$description": "元素级实测值。注意无统一 token：同一交互在按钮(0.1s)与输入框(0.2s)不同步（D20）。",
+  "fast": {
+   "$value": "100ms",
+   "$description": "按钮 hover。硬编码，未走 --el-transition-duration-fast",
+   "$extensions": {
+    "ztocc.defect": "D20"
+   }
+  },
+  "base": {
+   "$value": "200ms",
+   "$description": "输入框 box-shadow / Element --el-transition-duration-fast"
+  },
+  "slow": {
+   "$value": "300ms",
+   "$description": "卡片 / 页签 / loading 遮罩 / 弹窗（--el-transition-duration）"
+  },
+  "spin": {
+   "$value": "2000ms",
+   "$description": "loading 旋转一圈"
+  },
+  "dash": {
+   "$value": "1500ms",
+   "$description": "loading 描边 dash 动画"
+  }
+ },
+ "$extensions": {
+  "ztocc": {
+   "collectedAt": "2026-12-04T22:20+08:00",
+   "a11yFailCount": 8,
+   "note": "a11y 与缺陷无法在 DTCG 表达，以 ztocc-tokens.json 为准"
+  },
+  "motionNote": "无统一动效 token；prefers-reduced-motion 规则未采（micro-app 跨域 CSSOM 不可达）",
+  "iconNote": "图标为 iconfont 导出 SVG（1024 网格、纯 fill 无 stroke），非描边图标体系，无法用 DTCG 的 stroke 类 token 表达"
+ },
+ "easing": {
+  "$type": "cubicBezier",
+  "base": {
+   "$value": [
+    0.645,
+    0.045,
+    0.355,
+    1
+   ],
+   "$description": "进场/颜色，Element 默认"
+  },
+  "ease": {
+   "$value": [
+    0.25,
+    0.1,
+    0.25,
+    1
+   ],
+   "$description": "CSS ease，用于按钮与卡片"
+  },
+  "linear": {
+   "$value": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "$description": "仅 spinner 旋转"
+  }
+ }
+}

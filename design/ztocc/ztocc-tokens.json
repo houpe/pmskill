@@ -1,0 +1,1214 @@
+{
+ "$schema": "ztocc-design-tokens/1.1",
+ "generatedAt": "2026-12-04T21:35+08:00",
+ "collector": "ego lite",
+ "sources": [
+  {
+   "id": "site-marketing",
+   "url": "https://ztocc.com",
+   "role": "中通冷链官网（对外营销站）",
+   "title": "首页 - 中通冷链",
+   "stack": "Vue + Element UI 组件 + 自研布局",
+   "viewport": "1440x900",
+   "shot": "本地留存、未随项目分发"
+  },
+  {
+   "id": "site-portal",
+   "url": "https://my.ztocc.com",
+   "role": "中通冷链客户服务平台（客户登录门户）",
+   "title": "中通冷链-客户服务平台",
+   "stack": "Vue 3 + Element Plus（--el-* 变量已导出 259 个）",
+   "viewport": "1440x900",
+   "shot": "本地留存、未随项目分发"
+  },
+  {
+   "id": "system-jt",
+   "url": "https://jt.ztocc.com",
+   "role": "鲸天系统 / ZTOCC 业务中台（内部作业系统，需登录）",
+   "title": "首页-鲸天系统",
+   "stack": "Element Plus + micro-app 微前端（子应用 opm-tms）+ 自研外壳",
+   "viewport": "1296x712 @2x",
+   "shot": "本地留存、未随项目分发"
+  },
+  {
+   "site": "jt.ztocc.com",
+   "what": "表格、分页、页签、工具条按钮实测"
+  },
+  {
+   "site": "my.ztocc.com",
+   "what": "el-table-v2 表头、空态、页签、标签、分页"
+  }
+ ],
+ "brand": {
+  "primary": {
+   "value": "#00BEBE",
+   "rgb": "rgb(0, 190, 190)",
+   "evidence": "ztocc.com 导航底色与主按钮；jt 中台 .el-button 计算样式 backgroundColor",
+   "confidence": "high"
+  },
+  "primaryAlt": {
+   "value": "#00B9B9",
+   "rgb": "rgb(0, 185, 185)",
+   "evidence": "jt 中台 .el-button--primary 计算样式",
+   "confidence": "high"
+  },
+  "primaryPortal": {
+   "value": "#01BEBE",
+   "rgb": "rgb(1, 190, 190)",
+   "evidence": "my.ztocc.com --el-color-primary 覆写值",
+   "confidence": "high",
+   "note": "与 #00BEBE 肉眼无差异，属同一色被不同工具写成不同整数字面量"
+  },
+  "ink": {
+   "value": "#00263C",
+   "rgb": "rgb(0, 38, 60)",
+   "evidence": "jt 中台侧边栏背景色（采集时 sidebar 宽度 220px）",
+   "confidence": "high"
+  },
+  "deep": {
+   "value": "#004B64",
+   "rgb": "rgb(0, 75, 100)",
+   "evidence": "ztocc.com 底部查询条背景色",
+   "confidence": "high"
+  },
+  "tint": {
+   "value": "#F3F9FE",
+   "rgb": "rgb(243, 249, 254)",
+   "evidence": "三站共用的浅色页面底 / 区块底",
+   "confidence": "high"
+  },
+  "canvas": {
+   "value": "#F9F9F9",
+   "rgb": "rgb(249, 249, 249)",
+   "evidence": "jt 中台内容区底色（与 #F3F9FE 并存，按模块不同）",
+   "confidence": "medium"
+  },
+  "card": {
+   "value": "#FFFFFF",
+   "evidence": "三站卡片/面板底色均为纯白",
+   "confidence": "high"
+  },
+  "tertiarySurface": {
+   "value": "#E4EEF6",
+   "evidence": "my 站页签未选中底、小标签底、侧栏选中底；仅 my 站，jt 未用",
+   "usage": "浅青灰第三层底色，勿用 #F2F3F5/#F5F7FA 替代"
+  }
+ },
+ "status": {
+  "framework": {
+   "my": "Element Plus + Vue 3（实测 [data-v-app] 存在、window.Vue 不存在、使用 el-table-v2）",
+   "jt": "Element Plus + micro-app 微前端",
+   "note": "早前记录的『my 站 Vue2 + Element UI』已作废"
+  }
+ },
+ "text": {
+  "primary": {
+   "value": "#303133",
+   "evidence": "Element --el-text-color-primary"
+  },
+  "regular": {
+   "value": "rgba(0,0,0,0.8)",
+   "evidence": "实测 --el-text-color-regular = rgba(0,0,0,.8)，非 Element 默认 #606266；白底混色约 #333",
+   "note": "JT 全站覆写，表格单元格、表单标签、正文统一用它"
+  },
+  "secondary": {
+   "value": "#909399",
+   "evidence": "Element --el-text-color-secondary"
+  },
+  "placeholder": {
+   "value": "#A8ABB2",
+   "evidence": "Element --el-text-color-placeholder"
+  },
+  "onBrand": {
+   "value": "#FFFFFF",
+   "evidence": "品牌青底上的文字统一纯白"
+  },
+  "marketingBody": {
+   "value": "rgba(0,0,0,0.8)",
+   "evidence": "ztocc.com 正文"
+  }
+ },
+ "border": {
+  "base": {
+   "value": "#DCDFE6",
+   "evidence": "Element --el-border-color"
+  },
+  "light": {
+   "value": "#E4E7ED"
+  },
+  "lighter": {
+   "value": "#EBEEF5"
+  },
+  "extraLight": {
+   "value": "#F2F6FC"
+  },
+  "dark": {
+   "value": "#D4D7DE"
+  }
+ },
+ "typography": {
+  "systemStack": {
+   "value": "\"Helvetica Neue\", Helvetica, \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"微软雅黑\", Arial, sans-serif",
+   "evidence": "jt 中台 --el-font-family"
+  },
+  "shellStack": {
+   "value": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"PingFang SC-Regular\", \"PingFang SC\"",
+   "evidence": "jt 中台外壳 body/html 计算值"
+  },
+  "marketingStack": {
+   "value": "\"Microsoft YaHei\", SimHei, \"PingFang SC\", \"Hiragino Sans GB\", Arial, sans-serif",
+   "evidence": "ztocc.com 主字体"
+  },
+  "portalStack": {
+   "value": "Avenir, Helvetica, Arial, sans-serif",
+   "evidence": "my.ztocc.com body 主字体（副栈含 PingFang SC）"
+  },
+  "sizes": {
+   "base": "14px",
+   "small": "13px",
+   "extraSmall": "12px",
+   "medium": "16px",
+   "large": "18px",
+   "extraLarge": "20px",
+   "evidence": "Element --el-font-size-* 全组"
+  },
+  "weights": {
+   "regular": 400,
+   "medium": 500,
+   "bold": 700
+  },
+  "letterSpacing": {
+   "value": "normal",
+   "usage": "全站 0 处非 normal",
+   "note": "未使用字距，中文靠字号与字重分层；新页面不要加 letter-spacing"
+  }
+ },
+ "sizing": {
+  "controlHeight": {
+   "large": "40px",
+   "default": "32px",
+   "small": "24px",
+   "evidence": "Element --el-component-size-*"
+  },
+  "headerHeight": {
+   "value": "56px",
+   "evidence": "jt 中台顶栏计算高度"
+  },
+  "sidebarWidth": {
+   "value": "220px",
+   "evidence": "jt 中台侧栏计算宽度"
+  },
+  "containerMax": {
+   "value": "1280px",
+   "evidence": "官网/门户内容容器（估）",
+   "confidence": "medium"
+  }
+ },
+ "radius": {
+  "base": {
+   "value": "4px",
+   "evidence": "Element --el-border-radius-base；jt 按钮实测 4px"
+  },
+  "small": {
+   "value": "2px",
+   "evidence": "Element --el-border-radius-small"
+  },
+  "round": {
+   "value": "20px",
+   "evidence": "Element --el-border-radius-round（胶囊）"
+  },
+  "card": {
+   "value": "8px",
+   "evidence": "ztocc.com .order-item 实测 8px"
+  },
+  "marketingLarge": {
+   "value": "16px / 18px / 24px",
+   "evidence": "ztocc.com radius 频次统计中出现",
+   "confidence": "medium"
+  }
+ },
+ "spacing": {
+  "scale": [
+   "4px",
+   "8px",
+   "12px",
+   "16px",
+   "20px",
+   "24px",
+   "32px",
+   "40px"
+  ],
+  "evidence": "ztocc.com 高频值 16/8/24/12/36/40；my.ztocc.com 高频 8/14/30/4/20/40；取 4 的倍数为统一标尺"
+ },
+ "motion": {
+  "$note": "元素级 getComputedStyle 实测，非推断。无统一动效 token。",
+  "button": {
+   "transition": "all 0.1s ease",
+   "duration": "0.1s",
+   "easing": "ease",
+   "evidence": "getComputedStyle(.el-button).transition",
+   "defect": "D20"
+  },
+  "input": {
+   "transition": "box-shadow 0.2s cubic-bezier(0.645,0.045,0.355,1)",
+   "duration": "0.2s",
+   "easing": "cubic-bezier(0.645, 0.045, 0.355, 1)"
+  },
+  "radioTab": {
+   "transition": "all 0.3s cubic-bezier(0.645,0.045,0.355,1)",
+   "duration": "0.3s",
+   "easing": "cubic-bezier(0.645, 0.045, 0.355, 1)"
+  },
+  "card": {
+   "transition": "all 0.3s ease",
+   "duration": "0.3s",
+   "easing": "ease"
+  },
+  "loadingMask": {
+   "transition": "opacity 0.3s",
+   "duration": "0.3s",
+   "easing": "默认"
+  },
+  "spinnerRotate": {
+   "duration": "2s",
+   "easing": "linear",
+   "iteration": "infinite"
+  },
+  "spinnerDash": {
+   "duration": "1.5s",
+   "easing": "ease-in-out",
+   "iteration": "infinite"
+  },
+  "globalVars": {
+   "--el-transition-duration": "0.3s",
+   "--el-transition-duration-fast": "0.2s",
+   "evidence": "element-plus/theme-chalk/base.css"
+  },
+  "recommended": {
+   "hover": "150ms",
+   "dialog": "300ms",
+   "tab": "300ms",
+   "expand": "300ms",
+   "spin": "2s"
+  },
+  "gap": "prefers-reduced-motion 规则未采（micro-app 跨域 CSSOM 不可达）"
+ },
+ "shadow": {
+  "light": {
+   "value": "0 0 12px rgba(0, 0, 0, 0.12)",
+   "evidence": "Element --el-box-shadow-light 系（micro-app 内引用）"
+  },
+  "card": {
+   "value": "none",
+   "evidence": "ztocc.com 卡片无阴影，靠描边与底色分层"
+  }
+ },
+ "knownDefects": [
+  {
+   "id": "D1",
+   "where": "my.ztocc.com",
+   "issue": "--el-color-primary 已改为 #01BEBE，但 --el-color-primary-light-3/5/7/8/9 仍是 Element 默认蓝 #79BBFF / #A0CFFF / #C6E2FF / #D9ECFF / #ECF5FF",
+   "impact": "按钮 hover、tag 浅底、表格选中行等状态会跳回蓝色，与品牌青冲突",
+   "fix": "按主色重算色阶：light-3 #4DD0D0、light-5 #80DEDE、light-7 #B3EBEB、light-8 #CCF2F2、light-9 #E6F9F9、dark-2 #009898"
+  },
+  {
+   "id": "D2",
+   "where": "my.ztocc.com",
+   "issue": "--el-color-primary-rgb 仍为 64,158,255（默认蓝的 RGB 分量）",
+   "impact": "所有 rgba(var(--el-color-primary-rgb), α) 的透明度用法会得到蓝色蒙层",
+   "fix": "改为 1, 190, 190"
+  },
+  {
+   "id": "D3",
+   "where": "jt.ztocc.com",
+   "issue": "主色改了一半，浅色阶仍是默认蓝",
+   "impact": "原生 primary 态（focus 环、link、checkbox、switch、tag）与按钮色不一致",
+   "fix": "在 :root 统一覆写 --el-color-primary 及 -light-3/5/7/8/9、-dark-2",
+   "detail": "三层作用域三套 primary（root #409EFF / 中台 #00B9B9 / 按钮祖先 #00BEBE）；light-3/5 各层算法不同（#4DCECE vs rgba(6,176,176,.6)）；light-7/8/9 三层全部仍是 Element 默认 #C6E2FF/#D9ECFF/#ECF5FF；dark-2 有 #337ECC 蓝与 rgb(11 148 148) 青两套。后果：禁用态按钮、浅色 tag、浅底 hover 会显示淡蓝",
+   "severity": "高"
+  },
+  {
+   "id": "D4",
+   "where": "三站",
+   "issue": "同一品牌青出现四个字面量：#00BEBE / #00B9B9 / #01BEBE / #06B0B0",
+   "impact": "跨系统拼页出现肉眼可见的色差接缝；设计稿与代码对不上；06B0B0 还只出现在列表页工具条与分页当前页，同一屏内两处按钮不同色",
+   "fix": "统一取 #00BEBE 为唯一真值，其余三处收敛；分页当前页原本用 #06B0B0，改 #00BEBE 后需重看对比度",
+   "evidence": "dashboard .el-button--primary=rgb(0,185,185)；列表页工具条 .el-button--primary=rgb(6,176,176)；分页当前页=rgb(6,176,176)"
+  },
+  {
+   "id": "D5",
+   "where": "my.ztocc.com / jt.ztocc.com",
+   "issue": "页面底色同时存在 #F9F9F9、#F3F9FE、#F0F2F5、#F2F3F5 四种",
+   "impact": "相邻区块出现不易察觉但累积的脏灰，弹窗遮罩下尤其明显",
+   "fix": "业务页统一 #F3F9FE，纯表单页可退到 #F2F3F5，其余废弃"
+  },
+  {
+   "id": "D6",
+   "where": "jt.ztocc.com 列表页",
+   "issue": "表格内操作链接（如『查看』）是未加任何样式的 <div>，浏览器默认色 rgb(0,0,255) 纯蓝 + text-decoration: underline",
+   "impact": "整片青灰体系里出现一个刺眼的纯蓝下划线，比 Element 蓝更突兀；与品牌色完全无关",
+   "fix": "套 .ztocc-link：color #00BEBE、text-decoration none、hover #009898 + underline；不要用浏览器默认 anchor 样式",
+   "evidence": "实测 tagName=DIV，className 为空，color=rgb(0,0,255)，textDecorationLine=underline，cursor=pointer"
+  },
+  {
+   "id": "D7",
+   "where": "my.ztocc.com 弹窗",
+   "issue": "同一弹窗内主按钮 #01BEBE、次按钮描边 #00BEBE，两个青并存",
+   "impact": "肉眼几乎看不出，但设计稿对不上代码；改主题时两处会往不同方向漂",
+   "fix": "统一 #00BEBE；主按钮改 #00BEBE 后需重看白字对比度（当前 #01BEBE 与 #00BEBE 对比度差 0.1 级，无影响）",
+   "evidence": "实测 computed：primary bg rgb(1,190,190)；secondary border/color rgb(0,190,190)"
+  },
+  {
+   "id": "D8",
+   "where": "官方 frameworks tokens.css",
+   "issue": "--ztocc-table-header-bg: rgba(216,236,236) 被 .el-table th.is-leaf{#fafafa} 更高特异性覆盖，token 失效",
+   "fix": "删 token 或把 #fafafa 改用 var()；实际生效 #FAFAFA"
+  },
+  {
+   "id": "D9",
+   "where": "官方 token vs 线上 jt",
+   "issue": "侧栏底 token #1F2D3D vs jt 实测 #00263C",
+   "fix": "新页面用 #1F2D3D；老页面不改"
+  },
+  {
+   "id": "D10",
+   "where": "官方 tokens.css",
+   "issue": "--el-color-primary-light-8:#d7f8f4 是唯一硬编码",
+   "fix": "补 color 变量或注释说明"
+  },
+  {
+   "id": "D11",
+   "where": "官方 tokens.css",
+   "issue": "--ztocc-red:#F00000 与 .el-tag--danger:#F55C6C 两个红共存无名",
+   "fix": "统一或为 tag 单独定义 --ztocc-red-light"
+  },
+  {
+   "id": "D12",
+   "where": "jt 网点录单",
+   "issue": "分组卡右侧操作链接用 #06B0B0，与工具条主按钮同值，但主按钮品牌色应为 #00BEBE；第五个青色字面量",
+   "fix": "统一 #00BEBE 或明确 #06B0B0 为“链接专用浅青”并写进 token"
+  },
+  {
+   "id": "D15",
+   "severity": "中",
+   "issue": "第三套语义色",
+   "detail": "jt 运行时 --el-color-success:#17C964 / --el-color-warning:#F5A524 / --el-color-info:#909399，与官方框架 success #00B90B / warning #FF7300 不一致，加上 my 站 Element 默认值，同一语义三个版本"
+  },
+  {
+   "id": "D16",
+   "severity": "中",
+   "issue": "z-index 无层级体系",
+   "detail": "同一页面 .el-overlay 同时存在 3000 与 88888，无层级表"
+  },
+  {
+   "id": "D17",
+   "severity": "高",
+   "issue": "主按钮对比度不达 AA",
+   "detail": "白字 on #00BEBE = 2.31:1，hover #4ED5CC = 1.79:1，详见 a11y"
+  },
+  {
+   "id": "D18",
+   "severity": "中",
+   "issue": "错误提示用纯红 #FF0000",
+   "detail": "--el-color-danger 与 --el-color-error 均被改为 #FF0000，与官方框架语义红 #F00000、Element 默认 #F56C6C 都不同，成为第四种红；错误文案 12px 绝对定位不推开布局（这点是对的，应保留）"
+  },
+  {
+   "id": "D19",
+   "title": "loading 遮罩两套透明度",
+   "severity": "中",
+   "detail": "路由级 rgba(255,255,255,0.9)（Element 默认）vs 容器级 rgba(255,255,255,0.5)",
+   "fix": "统一到 0.5，改 --el-mask-color；弹窗遮罩走 --el-overlay-color 不受影响"
+  },
+  {
+   "id": "D20",
+   "title": "按钮 transition 硬编码 0.1s",
+   "severity": "低",
+   "detail": ".el-button transition:0.1s ease，未走 --el-transition-duration-fast(0.2s) / --el-transition-duration(0.3s)；与输入框 0.2s 不同步",
+   "fix": "改为 var(--ztocc-duration-fast,150ms)，与输入框对齐"
+  }
+ ],
+ "notCollected": {
+  "$note": "首轮（2026-12-04 早）快照；第二次补采见 DESIGN.md §7–§8.10。",
+  "firstPass": [
+   "字距 letter-spacing",
+   "嵌套同心圆圆角规则",
+   "动效时长与缓动（仅采到输入框一处）",
+   "断点（无一处实测）",
+   "错误/加载/空态/骨架屏",
+   "图标集与描边",
+   "文案规则",
+   "reduced-motion",
+   "暗色模式（三站均无）"
+  ],
+  "resolvedInSecondPass": [
+   "动效时长与缓动（§7，7 处散值）",
+   "错误/加载/空态/骨架屏（§8.6、§8.8）",
+   "图标集与描边（§8.7）",
+   "文案规则（§8.9）",
+   "字距 letter-spacing（§8.10，0 处非 normal）"
+  ],
+  "stillOpen": [
+   "prefers-reduced-motion（micro-app 跨域不可达）",
+   "嵌套同心圆圆角规则",
+   "断点（jt 无，my 门户未测）",
+   "暗色模式（三站均无）",
+   "Contribution 流程"
+  ]
+ },
+ "table": {
+  "collectedFrom": "jt 中台扫描查询页（真实列表数据）",
+  "collectedAt": "2026-12-04T21:26+08:00",
+  "header": {
+   "bg": {
+    "value": "#FAFAFA",
+    "evidence": "实测 rgb(250,250,250)，非 Element 默认 #F5F7FA"
+   },
+   "color": {
+    "value": "rgba(0,0,0,0.8)",
+    "evidence": "实测"
+   },
+   "fontWeight": {
+    "value": "600",
+    "evidence": "实测"
+   },
+   "fontSize": {
+    "value": "14px",
+    "evidence": "实测"
+   },
+   "textAlign": {
+    "value": "center",
+    "evidence": "实测"
+   },
+   "height": {
+    "value": "40px",
+    "evidence": "实测 39.83px，padding 8px 0"
+   }
+  },
+  "cell": {
+   "bg": {
+    "value": "#FFFFFF",
+    "evidence": "实测"
+   },
+   "color": {
+    "value": "rgba(0,0,0,0.8)",
+    "evidence": "实测"
+   },
+   "fontSize": {
+    "value": "14px",
+    "evidence": "实测"
+   },
+   "padding": {
+    "value": "8px 0",
+    "evidence": "实测"
+   },
+   "lineHeight": {
+    "value": "20px",
+    "evidence": "实测"
+   },
+   "borderBottom": {
+    "value": "#EBEEF5",
+    "evidence": "实测 rgb(235,238,245)"
+   }
+  },
+  "row": {
+   "height": {
+    "value": "40px",
+    "evidence": "实测 39.83px"
+   }
+  },
+  "pagination": {
+   "height": {
+    "value": "38px",
+    "evidence": "实测"
+   },
+   "activeBg": {
+    "value": "#06B0B0",
+    "evidence": "实测 —— 第四个青色字面量，见 D4"
+   },
+   "activeRadius": {
+    "value": "2px",
+    "evidence": "实测"
+   },
+   "minWidth": {
+    "value": "32px",
+    "evidence": "实测"
+   }
+  },
+  "tab": {
+   "height": {
+    "value": "40px",
+    "evidence": "实测"
+   },
+   "padding": {
+    "value": "0 20px",
+    "evidence": "实测"
+   }
+  },
+  "portal": {
+   "component": "el-table-v2（虚拟滚动）",
+   "collectedFrom": "my 门户订单查询页",
+   "collectedAt": "2026-12-04T21:48+08:00",
+   "header": {
+    "bg": "#FFFFFF",
+    "fontWeight": "700",
+    "fontSize": "14px",
+    "color": "rgba(0,0,0,0.8)",
+    "textAlign": "center",
+    "height": "39px",
+    "padding": "0 8px",
+    "borderBottom": "none"
+   },
+   "empty": {
+    "fontSize": "14px",
+    "color": "#606266"
+   },
+   "evidence": "实测 computed；与 jt 的 el-table（表头 #FAFAFA / 600 / 40px）不同"
+  }
+ },
+ "form": {
+  "collectedFrom": "jt 中台扫描查询页筛选区",
+  "collectedAt": "2026-12-04T21:35+08:00",
+  "controlHeight": {
+   "value": "32px",
+   "evidence": "实测 --el-component-size: 32px；el-date-editor 实测 32px"
+  },
+  "borderRadius": {
+   "value": "4px",
+   "evidence": "实测 --el-border-radius-base"
+  },
+  "borderTechnique": {
+   "value": "box-shadow: 0 0 0 1px #DCDFE6 inset",
+   "evidence": "实测 el-date-editor boxShadow=rgb(220,223,230) 0 0 0 1px inset，borderWidth=0px"
+  },
+  "borderColor": {
+   "value": "#DCDFE6",
+   "evidence": "实测 --el-border-color"
+  },
+  "label": {
+   "fontSize": "14px",
+   "color": "rgba(0,0,0,0.8)",
+   "textAlign": "right",
+   "width": "64px",
+   "evidence": "实测"
+  },
+  "placeholder": {
+   "value": "#A8ABB2",
+   "evidence": "--el-text-color-placeholder"
+  }
+ },
+ "overlay": {
+  "collectedFrom": "my.ztocc.com 大客户下单页「打印必备」弹窗",
+  "collectedAt": "2026-12-04T21:44+08:00",
+  "dialog": {
+   "width": "960px",
+   "borderRadius": "8px",
+   "bg": "#FFFFFF",
+   "boxShadow": "0 12px 32px 4px rgba(0,0,0,0.04), 0 8px 20px 0 rgba(0,0,0,0.08)",
+   "titleFontSize": "18px",
+   "titleFontWeight": "600",
+   "titleColor": "#303133",
+   "bodyPadding": "10px",
+   "evidence": "实测 computed（宽弹窗样本；窄弹窗未采）"
+  },
+  "mask": {
+   "value": "rgba(0,0,0,0.5)",
+   "status": "已确认",
+   "evidence": "实测样式表规则 .v-modal { background: var(--el-popup-modal-bg-color)=#000000; opacity: var(--el-popup-modal-opacity)=.5 }"
+  },
+  "buttonInDialog": {
+   "primaryBg": "#01BEBE",
+   "secondaryBg": "#FFFFFF",
+   "secondaryBorder": "#00BEBE",
+   "secondaryColor": "#00BEBE",
+   "height": "32px",
+   "evidence": "实测 —— 同一弹窗主次按钮用两个不同青，D4 延续"
+  },
+  "dialogJt": {
+   "collectedFrom": "jt 中台网点录单页「政策汇总」弹窗",
+   "collectedAt": "2026-12-04T21:57+08:00",
+   "width": "960px",
+   "borderRadius": "8px",
+   "bg": "#FFFFFF",
+   "height": "646px(样本)",
+   "boxShadow": "0 12px 32px 4px rgba(0,0,0,0.04), 0 8px 20px 0 rgba(0,0,0,0.08)",
+   "mask": "rgba(0,0,0,0.5)",
+   "title": {
+    "fontSize": "18px",
+    "fontWeight": "700",
+    "color": "#303133"
+   },
+   "headerPadding": "20px 32px 10px 0",
+   "bodyPadding": "0 10px 10px",
+   "footerPadding": "16px 0 0",
+   "footerAlign": "right",
+   "consistency": "与 my.ztocc.com 弹窗同款（960/8px/双层阴影/50%遮罩），唯一差异：标题字重 700 vs 600"
+  },
+  "drawer": {
+   "status": "不使用",
+   "note": "jt 中台无侧滑抽屉（业务确认 2026-12-04）；DOM 中 .el-drawer 为 Element 预挂载空壳，宽高 0，其 450px 与阴影为 Element 默认值，非 ztocc 规范"
+  }
+ },
+ "tabs": {
+  "collectedFrom": "my.ztocc.com 订单查询页顶部页签",
+  "collectedAt": "2026-12-04T21:45+08:00",
+  "type": "胶囊式（上方圆角 8 8 0 0 + 下方容器 0 0 8 8 拼合）",
+  "active": {
+   "bg": "#FFFFFF",
+   "color": "#00BEBE"
+  },
+  "inactive": {
+   "bg": "#E4EEF6",
+   "color": "rgba(0,0,0,0.8)"
+  },
+  "height": "38px",
+  "padding": "0 12px",
+  "marginRight": "8px",
+  "borderRadius": "8px 8px 0 0",
+  "evidence": "实测 computed"
+ },
+ "tag": {
+  "primary": {
+   "color": "#00BEBE",
+   "bg": "#E8FFFB"
+  },
+  "success": {
+   "color": "#00B90B",
+   "bg": "#EAFFE8"
+  },
+  "warning": {
+   "color": "#FF7300",
+   "bg": "#FFF6E8"
+  },
+  "danger": {
+   "color": "#F55C6C",
+   "bg": null,
+   "note": "只有字色，见 D11"
+  }
+ },
+ "officialSource": {
+  "file": "reference-official-framework/tokens.css",
+  "original": "reference-official-framework/tokens.css",
+  "upstream": "ztocc-phecda-web 的 variable.scss / commonPage.scss / zstyle.scss（文件头注释）",
+  "collectedAt": "2026-12-04T21:50+08:00",
+  "note": "唯一能拿到完整色阶与灰阶的来源；与线上实测冲突者单列 D8/D9"
+ },
+ "brandScale": {
+  "color": {
+   "value": "#00BEBE"
+  },
+  "color-2": {
+   "value": "#24C7C2",
+   "note": "未接进 Element 变量，悬空"
+  },
+  "color-3": {
+   "value": "#AFF1E8",
+   "map": "light-7"
+  },
+  "color-4": {
+   "value": "#7CE3D9",
+   "map": "light-5"
+  },
+  "color-5": {
+   "value": "#4ED5CC",
+   "map": "light-3",
+   "note": "主按钮 hover 色"
+  },
+  "color-6": {
+   "value": "#E8FFFB",
+   "map": "light-9"
+  },
+  "color-7": {
+   "value": "#00999E",
+   "map": "dark-2"
+  },
+  "color-8": {
+   "value": "#007A83"
+  },
+  "color-9": {
+   "value": "#005D68"
+  },
+  "color-10": {
+   "value": "#00424D"
+  },
+  "light-8": {
+   "value": "#D7F8F4",
+   "note": "全组唯一硬编码，见 D10"
+  },
+  "evidence": "tokens.css :root 实测"
+ },
+ "greyScale": {
+  "black": "rgba(0,0,0,0.8)",
+  "grey": "rgba(0,0,0,0.4)",
+  "grey-1": "rgba(0,0,0,0.02)",
+  "grey-2": "rgba(0,0,0,0.08)",
+  "grey-3": "rgba(0,0,0,0.2)",
+  "grey-4": "rgba(0,0,0,0.3)",
+  "grey-5": "rgba(0,0,0,0.5)",
+  "grey-6": "rgba(0,0,0,0.6)",
+  "grey-7": "rgba(0,0,0,0.7)",
+  "grey-9": "rgba(0,0,0,0.9)",
+  "note": "官方序列跳过 grey-8，非漏抄"
+ },
+ "semantic": {
+  "red": "#F00000",
+  "orange": "#FF7300",
+  "yellow": "#FFDE00",
+  "green": "#00B90B",
+  "sea-blue": "#0092FF",
+  "note": "与 Element 默认 #F56C6C/#E6A23C/#67C23A 不同"
+ },
+ "layoutClasses": {
+  "app-container": "padding:16px",
+  "ztocc-page": "padding:12px; bg:#fff; radius:8px",
+  "button-gap": "'.ztocc-page .el-button + .el-button' margin-left:16px",
+  "list-page": "flex column; height:100%; overflow-y:auto",
+  "tableDivCom": "flex:1; flex column",
+  "list-toolbar": "margin-bottom:12px",
+  "list-pagination": "padding-top:4px"
+ },
+ "fontStack": "Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif",
+ "buttonHoverDirection": {
+  "value": "变浅",
+  "hover": "#4ED5CC",
+  "active": "#00BEBE",
+  "evidence": "tokens.css .el-button--primary 注释『hover 使用主题色浅色系，保持品牌色一致』"
+ },
+ "density": {
+  "collectedFrom": "jt 中台网点录单页",
+  "collectedAt": "2026-12-04T21:53+08:00",
+  "note": "jt 内有两套控件密度，不可互抄",
+  "list32": {
+   "controlHeight": "32px",
+   "inputPadding": "8px 15px",
+   "inputBg": "#FFFFFF",
+   "inputRing": "0 0 0 1px #DCDFE6 inset",
+   "labelFontSize": "14px"
+  },
+  "dense24": {
+   "controlHeight": "24px",
+   "inputPadding": "1px 7px",
+   "inputBg": "#F5F7FA",
+   "inputRing": "0 0 0 1px #E4E7ED inset",
+   "labelFontSize": "12px",
+   "labelWidth": "100px",
+   "labelAlign": "right",
+   "labelPaddingRight": "8px"
+  },
+  "usage": "24 档仅用于一屏多字段录入；列表/弹窗/按钮一律 32 档"
+ },
+ "groupCard": {
+  "container": {
+   "radius": "8px",
+   "border": "1px solid #E4E7ED",
+   "boxShadow": "none",
+   "marginBottom": "15px"
+  },
+  "header": {
+   "titleSize": "16px",
+   "titleWeight": "700",
+   "titleColor": "#2F3031",
+   "iconSize": "24px",
+   "actionLink": {
+    "fontSize": "14px",
+    "color": "#06B0B0",
+    "weight": "400"
+   }
+  },
+  "evidence": "实测；该页 6 张分组卡（寄件人/收件人/物品/收费/服务/成本）"
+ },
+ "tabsRadio": {
+  "collectedFrom": "网点录单页顶部 录运单/录回单/录订单/录整车单",
+  "component": "el-radio-group + el-radio-button（不是 el-tabs）",
+  "active": {
+   "bg": "#00BEBE",
+   "color": "#FFFFFF",
+   "fontWeight": "500"
+  },
+  "padding": "8px 15px",
+  "borderRadius": "4px 0 0 4px（首项）",
+  "fontSize": "14px",
+  "inactive": {
+   "bg": "#FFFFFF",
+   "border": "#DCDFE6"
+  }
+ },
+ "bottomBar": {
+  "collectedFrom": "网点录单页底部",
+  "height": "64.67px",
+  "padding": "15px",
+  "bg": "#FFFFFF",
+  "borderTop": "1px solid #E4E7ED",
+  "boxShadow": "none",
+  "left": "成本 ¥0（16px/700）+ 查看所有费用项链接",
+  "right": "新增 / 保存"
+ },
+ "popover": {
+  "collectedFrom": "jt 网点录单「录单设置」",
+  "collectedAt": "2026-12-04T21:56+08:00",
+  "component": "el-popover",
+  "bg": "#FFFFFF",
+  "borderRadius": "4px",
+  "border": "1px solid #E4E7ED",
+  "boxShadow": "0 0 12px rgba(0,0,0,0.12)",
+  "arrow": "10x10",
+  "fontSize": "12px",
+  "widthApprox": "400px(自适应)",
+  "note": {
+   "fontSize": "12px",
+   "color": "rgba(0,0,0,0.4)",
+   "lineHeight": "20px"
+  },
+  "checkboxRow": {
+   "height": "32px",
+   "labelFontSize": "14px",
+   "labelColor": "rgba(0,0,0,0.8)",
+   "box": "14x14",
+   "boxRadius": "2px",
+   "boxBorder": "#DCDFE6"
+  },
+  "countInSample": 12
+ },
+ "overlayDecision": {
+  "rule": "浮层只有两种：dialog（960px/8px/双层阴影）与 popover（4px/12px 柔光，宽自适应约 400px）。jt 无抽屉。",
+  "when": {
+   "popover": "3 个以上开关、无需确认动作",
+   "dialog": "有表单要填、有确认按钮",
+   "longForm": "拆成分步页面，不要引入抽屉"
+  }
+ },
+ "brandAssets": {
+  "collectedAt": "2026-12-04T21:56+08:00",
+  "dir": "assets/brand/",
+  "logo": {
+   "graphic": "同一张图三份拷贝（ZTO + 鲸鱼圆环徽标 + 中通冷链 + ZTO COLD CHAIN），白色主体 84%，需深色底",
+   "official": {
+    "file": "ztocc-logo.png",
+    "native": "265x56",
+    "bytes": 9471,
+    "display": "180x40"
+   },
+   "portal": {
+    "file": "my-logo@2x.png",
+    "native": "360x80",
+    "bytes": 8682,
+    "display": "180x40"
+   },
+   "mid": {
+    "file": "jt-logo.png",
+    "native": "265x56",
+    "bytes": 3700,
+    "display": "180x38"
+   },
+   "recommended": "用 portal 的 360x80 版按 180x40 显示"
+  },
+  "favicon": {
+   "official_portal": {
+    "file": "ztocc-favicon.ico",
+    "size": "64x64",
+    "bytes": 16958,
+    "ring": "#00BEBE 品牌青",
+    "note": "官网与门户 sha256 完全相同，同一个文件"
+   },
+   "mid": {
+    "file": "jt-favicon.ico",
+    "size": "120x120",
+    "bytes": 8557,
+    "ring": "白色",
+    "note": "另做版本"
+   },
+   "recommended": "统一用 64x64 青环版；白环在浅色标签栏看不出形状"
+  },
+  "vectorGap": "全部位图，无 SVG logo；仅官网顶栏有 viewBox=0 0 160 160 的内联 SVG 徽标图形",
+  "defects": [
+   "D13 favicon 两版（120 白环 vs 64 青环）",
+   "D14 logo 三处各自托管无统一入口，同尺寸字节差 2.8 倍，无源文件"
+  ]
+ },
+ "a11y": {
+  "checkedAt": "2026-12-04T22:05+08:00",
+  "standard": "WCAG 2.1 AA",
+  "results": [
+   {
+    "combo": "白字 on #00BEBE 主按钮",
+    "ratio": 2.31,
+    "pass": false,
+    "note": "连大字 3.0 都不到"
+   },
+   {
+    "combo": "白字 on #00B9B9",
+    "ratio": 2.43,
+    "pass": false
+   },
+   {
+    "combo": "白字 on #06B0B0",
+    "ratio": 2.68,
+    "pass": false
+   },
+   {
+    "combo": "白字 on #4ED5CC hover",
+    "ratio": 1.79,
+    "pass": false,
+    "note": "全套最差"
+   },
+   {
+    "combo": "#00BEBE on #E8FFFB 标签",
+    "ratio": 2.21,
+    "pass": false
+   },
+   {
+    "combo": "#06B0B0 链接 on 白",
+    "ratio": 2.68,
+    "pass": false
+   },
+   {
+    "combo": "rgba(0,0,0,.4) 次要字 on 白",
+    "ratio": 2.85,
+    "pass": false
+   },
+   {
+    "combo": "rgba(0,0,0,.25) 占位 on #F5F7FA",
+    "ratio": 1.83,
+    "pass": false
+   },
+   {
+    "combo": "rgba(0,0,0,.8) 正文 on 白",
+    "ratio": 12.63,
+    "pass": true
+   },
+   {
+    "combo": "表头 on #FAFAFA",
+    "ratio": 12.28,
+    "pass": true
+   },
+   {
+    "combo": "白字 on #00263C 侧栏",
+    "ratio": 15.64,
+    "pass": true
+   }
+  ],
+  "rootCause": "品牌青 #00BEBE 亮度过高，白字压不住；不是笔误而是色彩选择",
+  "solutions": {
+   "A": {
+    "desc": "保持现状接受不达 AA",
+    "cost": "无障碍不达标"
+   },
+   "B": {
+    "desc": "按钮底色用 #007A83（color-8）",
+    "ratio": 5.11,
+    "cost": "按钮不再是品牌青"
+   },
+   "C": {
+    "desc": "字色改深青 #003A47 on #00BEBE",
+    "ratio": 5.37,
+    "cost": "深字配青底，与白字按钮习惯相反"
+   }
+  }
+ },
+ "states": {
+  "collectedAt": "2026-12-04T22:06+08:00",
+  "input": {
+   "default": {
+    "bg": "#F5F7FA",
+    "inset": "0 0 0 1px #E4E7ED",
+    "radius": "4px",
+    "h": "24px(密集)/32px(列表)"
+   },
+   "focus": {
+    "mechanism": "box-shadow 内阴影，outline:none",
+    "color": "#409EFF（Element 默认蓝，未改品牌青）",
+    "transition": "box-shadow 0.2s cubic-bezier(0.645,0.045,0.355,1)"
+   },
+   "disabled": {
+    "textColor": "#A8ABB2",
+    "cursor": "not-allowed",
+    "bg": "transparent"
+   }
+  },
+  "button": {
+   "hover": {
+    "direction": "变浅→--el-button-hover-bg-color:var(--ztocc-color-5)=#4ED5CC",
+    "contrastWarn": "白字仅 1.79:1"
+   }
+  },
+  "missing": [
+   "error 校验态",
+   "loading 加载态",
+   "empty 空态",
+   "skeleton 骨架屏"
+  ],
+  "form": {
+   "error": {
+    "inputInset": "0 0 0 1px #FF0000 inset",
+    "borderColor": "#606266(不变)",
+    "msg": {
+     "fontSize": "12px",
+     "color": "#FF0000",
+     "paddingTop": "2px",
+     "lineHeight": "12px",
+     "position": "absolute"
+    },
+    "note": "错误文案 absolute 定位，不推开布局；form-item marginBottom 18px 保持不变",
+    "collectedAt": "2026-12-04T22:10+08:00",
+    "sample": "寄件手机输入 1 后 blur，提示「参数不能为空」"
+   },
+   "loading": {
+    "status": "未采到",
+    "reason": "点查询后 120ms 内未出现 .el-loading-mask，可能响应过快或用了按钮内 loading"
+   },
+   "empty": {
+    "text": "暂无数据",
+    "fontSize": "14px",
+    "color": "rgba(0,0,0,0.8)",
+    "blockHeight": "210px",
+    "minHeight": "110px"
+   }
+  },
+  "loading": {
+   "maskRoute": {
+    "bg": "rgba(255,255,255,0.9)",
+    "size": "全内容区 1724x970",
+    "zIndex": "2000",
+    "evidence": "路由切换时 el-loading-mask 实测",
+    "equals": "Element 默认 --el-mask-color"
+   },
+   "maskLocal": {
+    "bg": "rgba(255,255,255,0.5)",
+    "size": "跟随容器",
+    "zIndex": "2000",
+    "evidence": "网点地图卡片 el-loading-mask",
+    "defect": "D19"
+   },
+   "spinner": {
+    "structure": "svg.circular[viewBox=0 0 50 50] > circle.path[cx=25 cy=25 r=20 fill=none]",
+    "size": "42x42",
+    "strokeWidth": "2",
+    "strokeLinecap": "round",
+    "color": "rgb(0,185,185)=#00B9B9",
+    "colorSource": "micro-app 层 --el-color-primary",
+    "animation": "rotate 2s linear infinite / dash 1.5s ease-in-out infinite"
+   },
+   "text": "无（el-loading-text 未出现）",
+   "skeleton": {
+    "elSkeleton": 0,
+    "anyClass": 0,
+    "conclusion": "全站无骨架屏"
+   }
+  }
+ },
+ "iconography": {
+  "source": "iconfont 导出的 SVG（viewBox 0 0 1024 1024 固定网格）",
+  "viewBox": "0 0 1024 1024",
+  "render": "单色填充，fill 为 currentColor 或具体 rgb",
+  "stroke": "none（父级 stroke-width:1px 未生效，无描边体系）",
+  "structure": "每图标 1 个 <path>，无多路径拼装",
+  "sizes": [
+   "12x12",
+   "13x13",
+   "14x14",
+   "18x18"
+  ],
+  "colorMode": "fill 单色，跟随当前文字色",
+  "sampled": 71,
+  "sizeUsage": {
+   "12": "12px 文字旁 / 密集表单",
+   "18": "页签 / 工具栏主操作",
+   "13-14": "表格操作列 / 小标签 / 按钮内"
+  },
+  "forbidden": [
+   "给填充图标加 stroke",
+   "缩到 10px 以下",
+   "与 24 网格描边线性图标混用"
+  ],
+  "gap": "无图标集命名规范、无图标与语义映射表"
+ },
+ "zIndex": {
+  "status": "无体系",
+  "observed": [
+   3000,
+   88888
+  ],
+  "observedAt": ".el-overlay",
+  "suggested": "dropdown 2000 / sticky 1020 / fixed 1030 / overlay 3000 / modal 4000 / popover 5000 / message 6000 / loading 7000（约定非实测）"
+ },
+ "scopeLayers": {
+  "collectedAt": "2026-12-04T22:14+08:00",
+  "finding": "同一页存在三层 CSS 变量作用域，primary 三套值、浅色阶改了一半",
+  "layers": [
+   {
+    "where": "html (Element 默认)",
+    "primary": "#409EFF",
+    "light3": "#79BBFF",
+    "light5": "#A0CFFF",
+    "light7": "#C6E2FF",
+    "light8": "#D9ECFF",
+    "light9": "#ECF5FF",
+    "dark2": "#337ECC"
+   },
+   {
+    "where": "micro-app / #app (中台主应用)",
+    "primary": "#00B9B9",
+    "light3": "#4DCECE",
+    "light5": "#80DCDC",
+    "light7": "#C6E2FF",
+    "light8": "#D9ECFF",
+    "light9": "#ECF5FF",
+    "dark2": "#337ECC"
+   },
+   {
+    "where": "按钮祖先元素内联变量",
+    "primary": "#00BEBE",
+    "light3": "rgba(6,176,176,0.6)",
+    "light5": "rgba(6,176,176,0.4)",
+    "light7": "#C6E2FF",
+    "light8": "#D9ECFF",
+    "light9": "#ECF5FF",
+    "dark2": "rgb(11 148 148)"
+   }
+  ],
+  "impact": "light-7/8/9 三层全部仍是默认蓝 #C6E2FF/#D9ECFF/#ECF5FF；任何用浅色阶的地方（禁用态按钮底色、浅色 tag、hover 浅底）会显示淡蓝",
+  "note": "推翻此前「primary 未改」的判断——确实改了，但只改了 primary 与 light-3/5，light-7/8/9 与 dark-2 漏改"
+ },
+ "copy": {
+  "$note": "implicit，从现有文案归纳，非设计稿规定",
+  "button": {
+   "length": "2-4 字",
+   "pattern": "动词开头（新增/保存/保存/返回首页）或纯名词（政策汇总）",
+   "forbidden": [
+    "省略号",
+    "括号补充",
+    "请/点击"
+   ]
+  },
+  "formLabel": {
+   "length": "2-5 字",
+   "colon": "无冒号（样式补）"
+  },
+  "tab": {
+   "pattern": "动宾「录X单」",
+   "sample": [
+    "录运单",
+    "录回单",
+    "录订单",
+    "录整车单"
+   ]
+  },
+  "empty": {
+   "value": "暂无数据",
+   "note": "统一四字，3 处一致"
+  },
+  "validation": {
+   "value": "参数不能为空",
+   "punctuation": "不带句号",
+   "position": "输入框下方 2px"
+  },
+  "unit": {
+   "case": "小写",
+   "space": "不加",
+   "sample": [
+    "cm",
+    "m"
+   ]
+  },
+  "common": "全中文，不中英混排，不加标点"
+ }
+}
