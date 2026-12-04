@@ -5,17 +5,17 @@
 # 远程运行：  curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@main/install.sh | bash
 #
 # 可用环境变量：
-#   VERSION=1.0.0        指定版本
+#   VERSION=1.0.1        指定版本
 #   MIRROR=jsdelivr|gitmirror|ghfast|github   强制使用某个下载源
 #   NPM_REGISTRY=...     覆盖 npm 源（默认 npmmirror）
 #   CLI="npx oh-my-opencode-slim"             换用 npx 而不是 bunx
 set -euo pipefail
 
-ID="cher/ocr-reviewer"
-VERSION="${VERSION:-1.0.0}"
+ID="cher/cher"
+VERSION="${VERSION:-1.0.1}"
 REPO="${REPO:-houpe/ocr-reviewer}"
 BRANCH="${BRANCH:-main}"
-PATH_IN_REPO="packages/ocr-reviewer/${VERSION}.json"
+PATH_IN_REPO="packages/cher/${VERSION}.json"
 
 # ---- npm 源：默认走国内镜像 ----------------------------------------------
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
@@ -68,8 +68,8 @@ else
   HERE=""
 fi
 
-if [ -n "$HERE" ] && [ -f "$HERE/packages/ocr-reviewer/${VERSION}.json" ]; then
-  BUNDLE="$HERE/packages/ocr-reviewer/${VERSION}.json"
+if [ -n "$HERE" ] && [ -f "$HERE/packages/cher/${VERSION}.json" ]; then
+  BUNDLE="$HERE/packages/cher/${VERSION}.json"
   echo "→ 使用本地 bundle：$BUNDLE"
 else
   TMP="$(mktemp -d)"
@@ -87,8 +87,9 @@ fi
 echo "→ npm 源：$NPM_REGISTRY"
 
 # ---- 安装 ----------------------------------------------------------------
-echo "→ 清理同 id 的旧记录"
+echo "→ 清理旧记录（含改名前的 cher/ocr-reviewer）"
 $CLI marketplace uninstall "$ID" --global >/dev/null 2>&1 || true
+$CLI marketplace uninstall "cher/ocr-reviewer" --global >/dev/null 2>&1 || true
 
 echo "→ 导入"
 $CLI marketplace import "$BUNDLE"
@@ -101,11 +102,11 @@ $CLI marketplace status | grep -A3 "\"$ID\"" || true
 
 cat <<'EOF'
 
-装好了。重启 opencode 后，agent 列表里会多出 ocr-reviewer。
+装好了。重启 opencode 后，agent 列表里会多出 cher。
 
 试一次：
-  用 ocr-reviewer 审 feature/x 分支相对 main 的改动
+  用 cher 审 feature/x 分支相对 main 的改动
 
 卸载：
-  bunx oh-my-opencode-slim marketplace uninstall cher/ocr-reviewer --global
+  bunx oh-my-opencode-slim marketplace uninstall cher/cher --global
 EOF
