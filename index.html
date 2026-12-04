@@ -3,173 +3,176 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pmskill — AI 搭档，帮你把界面做出来</title>
+<title>pmskill · 说一句话，把界面做出来</title>
+<meta name="description" content="给 ZTOCC 产品经理和研发用的 AI 搭档。uier 负责设计与实现，cher 负责只读代码审查。">
 <style>
-  /* Claude 的 Copernicus / Styrene B 是 Anthropic 私有字体，不能分发。
-     这里用观感最接近的开源替代，自托管在 /fonts/，不依赖境外 CDN。 */
-  @font-face {
-    font-family: "Newsreader";
-    src: url("/fonts/newsreader-var.woff2") format("woff2-variations");
-    font-weight: 200 800;
-    font-style: normal;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: "Inter";
-    src: url("/fonts/inter-var.woff2") format("woff2-variations");
-    font-weight: 100 900;
-    font-style: normal;
-    font-display: swap;
-  }
-
+  /* 按本机风格卡 claude-site-web「Claude 暖陶纸感官网」实现。
+     色值、字体栈、圆角均取自该规范，不自行发挥。
+     h1 用衬线是这张卡的硬要求（Georgia / Songti SC），是 Claude 的辨识点。 */
   :root {
-    --bg: #faf9f5;
-    --ink: #191919;
-    --muted: #6b6b6b;
-    --line: #e5e4dc;
-    --accent: #c4653f;
-    --accent-soft: #f6e7df;
-    --card: #ffffff;
-    --serif: "Newsreader", "Songti SC", "Noto Serif SC", Georgia, serif;
-    --sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    --primary: #B84B2A;
+    --primary-ink: #FFFFFF;
+    --secondary: #2F6F5B;
+    --bg: #FAF8F4;
+    --surface: #FFFFFF;
+    --surface-muted: #F2EEE6;
+    --text: #1C1917;
+    --text-2: #57534E;
+    --border: #E5DFD5;
+    --serif: Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
+
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body {
     background: var(--bg);
-    color: var(--ink);
+    color: var(--text);
     font-family: var(--sans);
-    font-size: 16px;
-    line-height: 1.6;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-size: 15.5px;
+    line-height: 1.7;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 28px; }
+  a { color: inherit; }
 
+  /* 暖纸顶栏 */
   nav {
     position: sticky; top: 0; z-index: 10;
-    background: rgba(250, 249, 245, .9);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--line);
+    background: rgba(250, 248, 244, .88);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
   }
-  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-  .logo { font-family: var(--serif); font-size: 20px; color: var(--ink); text-decoration: none; letter-spacing: -.01em; }
-  .logo span { color: var(--accent); }
-  nav ul { display: flex; gap: 26px; list-style: none; }
-  nav a { color: var(--muted); text-decoration: none; font-size: 14px; letter-spacing: -.005em; }
-  nav a:hover { color: var(--ink); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+  .logo { font-family: var(--serif); font-size: 19px; letter-spacing: -.01em; text-decoration: none; }
+  .logo span { color: var(--primary); }
+  nav ul { display: flex; gap: 28px; list-style: none; }
+  nav a { color: var(--text-2); text-decoration: none; font-size: 14px; transition: color .15s; }
+  nav a:hover { color: var(--text); }
 
-  header { padding: 110px 0 90px; border-bottom: 1px solid var(--line); }
-  .eyebrow {
-    display: inline-block; font-size: 12px; letter-spacing: .1em;
-    text-transform: uppercase; color: var(--accent);
-    background: var(--accent-soft); padding: 5px 13px; border-radius: 100px;
-    margin-bottom: 28px; font-weight: 500;
-  }
-  /* Newsreader 的 x-height 比 Copernicus 略低，配 0.98 的字号和负字距更接近 Claude */
+  header { padding: 84px 0 76px; }
   h1 {
-    font-family: var(--serif); font-weight: 400;
-    font-size: clamp(38px, 6.2vw, 64px); line-height: 1.08;
-    letter-spacing: -.022em; max-width: 13em;
+    font-family: var(--serif);
+    font-size: clamp(36px, 5.4vw, 56px);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+    max-width: 13em;
   }
-  h1 em { font-style: italic; color: var(--accent); }
+  h1 em { font-style: italic; color: var(--primary); }
   .lede {
-    margin-top: 26px; max-width: 34em;
-    font-size: clamp(16px, 1.95vw, 19px); line-height: 1.6;
-    letter-spacing: -.008em; color: var(--muted);
+    margin-top: 22px; max-width: 27em;
+    font-size: 17px; line-height: 1.7; color: var(--text-2);
   }
-  .cta { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 14px; }
+  .hero-actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 13px 26px; border-radius: 8px; font-size: 15px;
-    font-weight: 500; letter-spacing: -.005em;
-    text-decoration: none; border: 1px solid transparent; transition: all .15s;
+    display: inline-flex; align-items: center;
+    padding: 12px 24px; border-radius: 10px;
+    font-size: 15px; font-weight: 500;
+    text-decoration: none; border: 1px solid transparent;
+    transition: background .15s, border-color .15s;
   }
-  .btn-primary { background: var(--accent); color: #fff; }
-  .btn-primary:hover { background: #a85434; }
-  .btn-ghost { border-color: var(--line); color: var(--ink); background: var(--card); }
-  .btn-ghost:hover { border-color: var(--ink); }
+  .btn-primary { background: var(--primary); color: var(--primary-ink); }
+  .btn-primary:hover { background: #9E3D21; }
+  .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
+  .btn-ghost:hover { border-color: #CFC6B8; }
   .install {
-    margin-top: 26px; background: var(--card); border: 1px solid var(--line);
-    border-radius: 8px; padding: 12px 16px;
-    font-family: var(--mono); font-size: 13px; color: var(--muted);
+    margin-top: 22px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.6;
+    color: var(--text-2);
     white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
   }
+  .install .sign { color: var(--primary); user-select: none; }
 
-  section { padding: 80px 0; border-bottom: 1px solid var(--line); }
+  section { padding: 72px 0; border-top: 1px solid var(--border); }
   h2 {
-    font-family: var(--serif); font-weight: 400;
-    font-size: clamp(28px, 4.2vw, 38px); line-height: 1.15;
-    letter-spacing: -.02em; margin-bottom: 14px;
+    font-family: var(--sans);
+    font-size: 19px; font-weight: 600; line-height: 1.4;
+    letter-spacing: -.005em; margin-bottom: 8px;
   }
-  .sub { color: var(--muted); max-width: 36em; margin-bottom: 44px; letter-spacing: -.006em; }
+  .sub { color: var(--text-2); max-width: 30em; margin-bottom: 36px; }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+  /* 三格研究卡片：20px 圆角、hairline、柔影 */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 28px; transition: transform .18s, box-shadow .18s;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 26px 22px;
+    box-shadow: 0 12px 32px -14px rgba(28, 25, 23, .08);
+    transition: transform .18s, box-shadow .18s;
   }
-  .card:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(25,25,25,.06); }
-  .card h3 { font-family: var(--serif); font-size: 21px; font-weight: 500; margin-bottom: 10px; letter-spacing: -.012em; }
-  .card p { color: var(--muted); font-size: 15px; line-height: 1.62; }
-  .tag {
+  .card:hover { transform: translateY(-2px); box-shadow: 0 16px 38px -14px rgba(28, 25, 23, .12); }
+  .card .tag {
     display: inline-block; font-family: var(--mono); font-size: 12px;
-    color: var(--accent); background: var(--accent-soft);
-    padding: 2px 8px; border-radius: 4px; margin-bottom: 14px;
+    color: var(--primary); background: var(--surface-muted);
+    padding: 3px 9px; border-radius: 8px; margin-bottom: 14px;
     word-break: break-all;
   }
+  .card h3 { font-family: var(--serif); font-size: 19px; font-weight: 600; margin-bottom: 8px; line-height: 1.35; }
+  .card p { font-size: 14.5px; line-height: 1.7; color: var(--text-2); }
 
   ol.steps { list-style: none; counter-reset: step; }
   ol.steps li {
     counter-increment: step; position: relative;
-    padding: 0 0 34px 52px; border-left: 1px solid var(--line); margin-left: 16px;
+    padding: 0 0 32px 50px; border-left: 1px solid var(--border);
+    margin-left: 15px;
   }
   ol.steps li:last-child { border-left-color: transparent; padding-bottom: 0; }
   ol.steps li::before {
-    content: counter(step); position: absolute; left: -17px; top: -4px;
-    width: 34px; height: 34px; border-radius: 50%;
-    background: var(--bg); border: 1px solid var(--line);
+    content: counter(step);
+    position: absolute; left: -16px; top: -2px;
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border);
     display: grid; place-items: center;
-    font-family: var(--serif); font-size: 16px; color: var(--accent);
+    font-family: var(--serif); font-size: 15px; color: var(--primary);
   }
-  ol.steps h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; letter-spacing: -.01em; }
-  ol.steps p { color: var(--muted); font-size: 15px; line-height: 1.62; }
-  .steps code {
-    font-family: var(--mono); font-size: 13px; background: var(--card);
-    border: 1px solid var(--line); padding: 2px 6px; border-radius: 4px;
-    white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
+  ol.steps h3 { font-size: 16.5px; font-weight: 600; margin-bottom: 5px; }
+  ol.steps p { color: var(--text-2); font-size: 15px; line-height: 1.7; }
+  code {
+    font-family: var(--mono); font-size: .9em;
+    background: var(--surface-muted); border: 1px solid var(--border);
+    padding: 1px 5px; border-radius: 6px;
+    white-space: pre-wrap; word-break: break-all;
   }
 
-  details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+  details { border-bottom: 1px solid var(--border); }
+  details:first-of-type { border-top: 1px solid var(--border); }
   summary {
-    cursor: pointer; font-weight: 500; font-size: 15px; letter-spacing: -.008em;
-    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; list-style: none;
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 18px 0; font-size: 15.5px; font-weight: 600;
   }
   summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; color: var(--accent); font-size: 20px; font-weight: 300; }
-  details[open] summary::after { content: "−"; }
-  details p { color: var(--muted); font-size: 15px; line-height: 1.62; padding-top: 12px; max-width: 40em; }
-  details code {
-    font-family: var(--mono); font-size: 13px; background: var(--card);
-    border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px;
+  summary::after { content: "+"; color: var(--primary); font-size: 18px; font-weight: 400; flex: none; }
+  details[open] summary::after { content: "\2212"; }
+  details p { padding: 0 0 18px; max-width: 42em; color: var(--text-2); font-size: 15px; line-height: 1.7; }
+
+  footer { padding: 46px 0 56px; border-top: 1px solid var(--border); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-2); }
+  footer a { color: var(--text-2); text-decoration: none; }
+  footer a:hover { color: var(--primary); }
+
+  .num { font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
   }
-
-  footer { padding: 56px 0; color: var(--muted); font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
-  footer a { color: var(--muted); text-decoration: none; }
-  footer a:hover { color: var(--accent); }
-
   @media (max-width: 640px) {
-    header { padding: 70px 0 60px; }
-    nav ul { gap: 16px; }
+    header { padding: 60px 0 56px; }
     nav ul li:not(:first-child) { display: none; }
-    section { padding: 56px 0; }
+    section { padding: 52px 0; }
     .wrap { padding: 0 20px; }
-    h1 { font-size: 34px; letter-spacing: -.02em; }
-    .install { font-size: 11px; padding: 10px 12px; }
-    .btn { padding: 11px 20px; font-size: 14px; }
+    h1 { font-size: 34px; }
+    .install { font-size: 12px; padding: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
   }
 </style>
 </head>
@@ -179,69 +182,65 @@
   <div class="wrap">
     <a class="logo" href="#">pmskill<span>.</span></a>
     <ul>
-      <li><a href="#what">它是什么</a></li>
-      <li><a href="#how">怎么用</a></li>
-      <li><a href="#faq">常见问题</a></li>
+      <li><a href="#roles">分工</a></li>
+      <li><a href="#use">怎么用</a></li>
+      <li><a href="#faq">问题</a></li>
     </ul>
   </div>
 </nav>
 
 <header>
   <div class="wrap">
-    <span class="eyebrow">ZTOCC · AI 搭档</span>
     <h1>说一句话，<br>把界面<em>做出来</em>。</h1>
-    <p class="lede">
-      pmskill 是给产品经理和研发用的 AI 搭档。不用懂 Git、不用懂构建，
-      只要说清楚要改哪个页面、要什么效果，剩下的交给它。
-    </p>
-    <div class="cta">
-      <a class="btn btn-primary" href="#how">开始使用 →</a>
-      <a class="btn btn-ghost" href="https://github.com/houpe/pmskill">查看源码</a>
+    <p class="lede">给产品经理和研发用的 AI 搭档。说清楚要改什么，它来改，改完自己在真实浏览器里验一遍。</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#use">看看怎么用</a>
+      <a class="btn btn-ghost" href="https://github.com/houpe/pmskill">源码</a>
     </div>
-    <div class="install">curl -fsSL https://pmskill.ztocc.work/install.sh | bash</div>
+    <div class="install"><span class="sign">$ </span>curl -fsSL https://pmskill.ztocc.work/install.sh | bash</div>
   </div>
 </header>
 
-<section id="what">
+<section id="roles">
   <div class="wrap">
-    <h2>两个搭档，各管一段</h2>
-    <p class="sub">一个负责把界面做出来，一个负责在合并前挑毛病。名字别搞混。</p>
+    <h2>两个搭档，一个规则包</h2>
+    <p class="sub">各管一段，名字别搞混。</p>
     <div class="grid">
       <div class="card">
         <span class="tag">uier</span>
         <h3>设计与实现</h3>
-        <p>说清楚要改什么，它负责改代码、补组件、跑浏览器自检，最后给你一份带证据的结论。默认只审查，明确说「改」才动手。</p>
+        <p>你说改哪、要什么效果，它改代码、补组件、跑浏览器自检，交一份带证据的结论。默认只审查，明确说改才动手。</p>
       </div>
       <div class="card">
         <span class="tag">cher</span>
         <h3>代码审查</h3>
-        <p>只读，不改代码。审 UI 逻辑、组件、分页、状态、事件和无障碍，交一份分级缺陷报告，告诉你哪些能合、哪些不能。</p>
+        <p>只读，不改代码。审 UI 逻辑、组件、分页、状态、事件和无障碍，交一份分级缺陷报告，说明哪些能合、哪些不能。</p>
       </div>
       <div class="card">
         <span class="tag">ztocc-design</span>
-        <h3>设计规范</h3>
-        <p>内联在 uier 里的知识包，不用单独安装。管配色、间距、圆角、组件结构，保证做出来的东西是同一个体系。</p>
+        <h3>设计规则</h3>
+        <p>内联在 uier 里的知识包，不用单独装。管配色、间距、圆角、组件结构，保证做出来的东西是同一个体系。</p>
       </div>
     </div>
   </div>
 </section>
 
-<section id="how">
+<section id="use">
   <div class="wrap">
     <h2>三步就够</h2>
-    <p class="sub">装一次，之后每次只需要说人话。</p>
+    <p class="sub">装一次，之后每次说人话。</p>
     <ol class="steps">
       <li>
-        <h3>安装</h3>
-        <p>一条命令装好两个搭档：<code>curl -fsSL https://pmskill.ztocc.work/install.sh | bash</code>。装完重启 OpenCode。</p>
+        <h3>装</h3>
+        <p>一条命令装好两个搭档。装完在 OpenCode 里执行 <code>/reload</code>，不行再重启。</p>
       </li>
       <li>
-        <h3>改界面</h3>
-        <p>直接说：「用 uier 把后台订单页的筛选区改成横向，补上分页」。它会改代码，然后在真实浏览器里自检，把截图和结论一起给你。</p>
+        <h3>说</h3>
+        <p>「用 uier 把后台订单页的筛选区改成横向，补上分页」。它改完会在真实浏览器里量一遍，截图和结论一起给你。</p>
       </li>
       <li>
-        <h3>审代码</h3>
-        <p>合并前说：「用 cher 审这次改动」。它会给一份分级报告，严重、高、中、低分开列，每条都带文件和行号。</p>
+        <h3>审</h3>
+        <p>合并前说「用 cher 审这次改动」。它按严重、高、中、低分开列，每条都带文件和行号。</p>
       </li>
     </ol>
   </div>
@@ -250,36 +249,31 @@
 <section id="faq">
   <div class="wrap">
     <h2>常见问题</h2>
-    <details>
-      <summary>需要先懂 Git 或构建工具吗？</summary>
-      <p>不需要。安装脚本会处理依赖和路径。你只需要说清楚要改哪个页面、哪个区域、想要什么效果。说不清时，描述你看到的样子就行，比如「列表上方那排搜索框」。</p>
-    </details>
-    <details>
-      <summary>它会自动改我的代码吗？</summary>
-      <p>不会。uier 默认只审查，只有你明确说「设计 / 改 / 新增 / 补组件 / 换图标」时才动手。cher 全程只读。</p>
-    </details>
-    <details>
-      <summary>和直接让 AI 写代码有什么区别？</summary>
-      <p>它会先读项目里已有的组件和规范，优先复用而不是重写；改完会在真实浏览器里量布局、走交互，交的是证据而不是「应该没问题」。</p>
-    </details>
-    <details>
-      <summary>支持哪些项目类型？</summary>
-      <p>它会从项目文件和页面结构自动判断：移动端小程序、后台管理、官网。判断不了会写明假设，你也可以直接指定。</p>
-    </details>
-    <details>
-      <summary>装完不生效怎么办？</summary>
-      <p>先在 OpenCode 里执行 <code>/reload</code>。如果还不行，重启 OpenCode —— 后台服务是旧进程时，只重载界面不会重建 agent 注册表。</p>
-    </details>
+    <div style="margin-top: 28px">
+      <details>
+        <summary>需要先懂 Git 或构建工具吗</summary>
+        <p>不需要。安装脚本会处理依赖和路径。你只要说清楚改哪个页面、哪个区域、要什么效果。说不清就描述你看到的样子，比如「列表上方那排搜索框」。</p>
+      </details>
+      <details>
+        <summary>它会自动改我的代码吗</summary>
+        <p>不会。uier 默认只审查，只有你明确说设计、改、新增、补组件、换图标时才动手。cher 全程只读。</p>
+      </details>
+      <details>
+        <summary>和直接让 AI 写代码有什么区别</summary>
+        <p>它会先读项目里已有的组件和规范，优先复用而不是重写。改完在真实浏览器里量布局、走交互，交的是证据，不是「应该没问题」。</p>
+      </details>
+      <details>
+        <summary>支持哪些项目类型</summary>
+        <p>从项目文件和页面结构自动判断：移动端小程序、后台管理、官网。判断不了会写明假设，你也可以直接指定。</p>
+      </details>
+    </div>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <div>© 2026 pmskill · ZTOCC</div>
-    <div>
-      <a href="https://github.com/houpe/pmskill">GitHub</a> ·
-      <a href="https://pmskill.ztocc.work">pmskill.ztocc.work</a>
-    </div>
+    <div><a href="https://github.com/houpe/pmskill">GitHub</a></div>
   </div>
 </footer>
 

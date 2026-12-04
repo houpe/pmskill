@@ -1,22 +1,40 @@
 # pmskill.ztocc.work 部署
 
-主页与字体都在本目录；C 服务器上是 `/opt/pmskill-site`。
+主页在 `index.html`；C 服务器上是 `/opt/pmskill-site`。
 
-## 字体
+## 设计依据
 
-`fonts/newsreader-var.woff2`、`fonts/inter-var.woff2` 来自 Fontsource（开源）：
+按本机风格卡 `claude-site-web`「Claude 暖陶纸感官网」实现，不是凭印象画的：
 
-- Newsreader — SIL Open Font License 1.1，近似 Claude 的 Copernicus（衬线标题）
-- Inter — SIL Open Font License 1.1，近似 Claude 的 Styrene B（无衬线正文）
+| 项 | 值 |
+|---|---|
+| 底色 | `#FAF8F4` |
+| 主色 | `#B84B2A`（白字对比度 5.15:1） |
+| 主文字 / 次要 | `#1C1917` / `#57534E` |
+| 边框 | `1px #E5DFD5` |
+| h1 | 衬线 `Georgia, "Songti SC", serif`，600 |
+| 正文 | 系统无衬线 15.5px / 1.7 |
+| 按钮圆角 | 10px |
+| 卡片圆角 | 20px + `0 12px 32px -14px rgba(28,25,23,.08)` |
 
-Claude 的 Copernicus / Styrene B 是 Anthropic 私有字体，不可分发，所以用上面两个自托管替代。
+字体全部走系统栈，不加载 webfont。中文标题落在宋体（Songti SC），这正是 Claude 中文观感的来源。
+
+风格卡位置：`/Users/houpe/Documents/artdesign/styles/claude-site-web/DESIGN.md`。
 
 ## 部署
 
 ```bash
 scp index.html root@43.142.62.70:/opt/pmskill-site/
-scp -r fonts root@43.142.62.70:/opt/pmskill-site/
 ```
 
 站点由 `pmskill-site` nginx 容器（shared_edge 网络）提供，Caddy 站点块在 `/opt/caddy/Caddyfile` 末尾。
 改完 Caddyfile 执行 `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`。
+
+## 自检
+
+改完必须开真实浏览器量，不能只看代码：
+
+- 1280 与 375 两个宽度无横向溢出
+- 主按钮白字对比度 ≥ 4.5:1
+- h1 在桌面与窄屏都保持 2 行以内
+- 页面文本里没有 em-dash
