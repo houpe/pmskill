@@ -1,12 +1,18 @@
 # pmskill
 
-**ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 2 个 agent + 1 个技能，装好后直接说：
+**ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 2 个 agent + 1 个技能：
 
-| 我想… | 直接说 | 谁来做 | 类型 | 拿到什么 | 改代码？ |
-|---|---|---|---|---|---|
-| 设计新页面 | `用 ztocc-design 设计……` | `ztocc-design` | **Skill** | 页面结构、组件、token | 不会 |
-| 审一次改动 | `用 cher 审……` | `CSer` | **Agent** | 分级缺陷报告、规格缺口、影响面 | 不会 |
-| 验收一个页面 | `用 uier 校验……` | `UIer` | **Agent** | ZTOCC 规范符合性 + 实测证据 | 不会 |
+**设计新页面** · Skill `ztocc-design`  
+说：`用 ztocc-design 设计……`  
+拿到：页面结构、组件、token。不会改代码。
+
+**审一次改动** · Agent `CSer`  
+说：`用 cher 审……`  
+拿到：分级缺陷报告、规格缺口、影响面。不会改代码。
+
+**验收一个页面** · Agent `UIer`  
+说：`用 uier 校验……`  
+拿到：ZTOCC 规范符合性 + 实测证据。不会改代码。
 
 > `CSer`、`UIer` 是面板显示名；调用时仍写 `cher`、`uier`。`ztocc-design` 是技能，由主 agent 读取，不能单独“点名启动”。`UIer` 不点名不启动。
 
