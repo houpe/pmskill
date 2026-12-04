@@ -5,14 +5,14 @@
 # 远程运行：  curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@main/install.sh | bash
 #
 # 可用环境变量：
-#   VERSION=1.0.1        指定版本
+#   VERSION=1.0.2        指定版本
 #   MIRROR=jsdelivr|gitmirror|ghfast|github   强制使用某个下载源
 #   NPM_REGISTRY=...     覆盖 npm 源（默认 npmmirror）
 #   CLI="npx oh-my-opencode-slim"             换用 npx 而不是 bunx
 set -euo pipefail
 
 ID="cher/cher"
-VERSION="${VERSION:-1.0.1}"
+VERSION="${VERSION:-1.0.2}"
 REPO="${REPO:-houpe/ocr-reviewer}"
 BRANCH="${BRANCH:-main}"
 PATH_IN_REPO="packages/cher/${VERSION}.json"
