@@ -50,7 +50,7 @@ description: 设计、实现或验收中通冷链官网、鲸天中台或客户�
 - **组件只用本端这套**：鲸天和官网用 Element Plus（`el-table`、`el-pagination`、`el-form`、`el-dialog`、`el-icon`），客户门户用 `el-table-v2`，小程序用 `uni-ui`。出现别的组件库（Ant Design、Vant、TDesign、Naive UI、iView、Arco）或手写仿制的表格、分页、弹窗，判为不符合规范，建议换成本端组件；不要再手写一套表格，或拿 CSS 假装分页。
 - **手写 HTML/JS 的老页面**：保留现有类名和数据逻辑，只补缺失结构；表格要有工具条、表头、行、空态、分页。
 - **表格**：表头 `#FAFAFA`、14px/600、行约 40px、行线 `#EBEEF5`；工具条和分页放在表格卡片内。
-- **分页**：必须有总数、页码、每页条数；当前页品牌青，禁用态 `#C0C4CC`；切页只重渲染表格，不整页刷新。
+- **分页**：必须有总数、页码、每页条数；分页条高 38px，当前页品牌青底白字、圆角 2px、`min-width: 32px`，禁用态 `#C0C4CC`；切页只重渲染表格，不整页刷新。
 - **图标**：用项目 iconfont 导出的填充式 SVG（`viewBox 0 0 1024 1024`、单 path、`fill: currentColor`、不加 stroke），尺寸只有 12 / 13 / 14 / 18 四档；Element Plus 图标同属填充式，可以直接用。不要用 emoji、「＋」「⋯」文字代替，也不要引入 Lucide / Feather 这类 24 网格描边图标。
 - **logo 与 favicon**：用所属端的官方文件——官网 `ztocc-logo.png`、客户门户 `my-logo@2x.png`、中台 `jt-logo.png`，统一按 180×40 显示，不拉伸、不改色、不用文字或自绘图代替；favicon 用青色圆环版。官方文件在仓库 `design/ztocc/assets/brand/`，安装后在本技能目录的 `brand/`，线上在 `https://pmskill.ztocc.work/brand/`。
 - **按钮/标签/弹窗/表单**：主按钮 32px、4px 圆角；弹窗 8px 圆角、双层阴影、遮罩；输入 32px、聚焦品牌青。
