@@ -9,7 +9,7 @@
 一行（国内走 jsdelivr 镜像）：
 
 ```bash
-curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@main/install.sh | bash
+curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@v1.0.1/install.sh | bash
 ```
 
 直连 GitHub：
@@ -27,7 +27,7 @@ git clone https://github.com/houpe/ocr-reviewer.git && cd ocr-reviewer && ./inst
 手动三步：
 
 ```bash
-curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@main/packages/cher/1.0.1.json -o /tmp/cher.json
+curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@v1.0.1/packages/cher/1.0.1.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
