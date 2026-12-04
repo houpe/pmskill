@@ -3,8 +3,8 @@
 #
 # 本地运行：  ./install.sh                     装 cher（默认）
 #             OCR_AGENT=uier ./install.sh          装 uier
-# 远程运行：  curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@main/install.sh | bash
-#             curl -fsSL https://cdn.jsdelivr.net/gh/houpe/ocr-reviewer@main/install.sh | OCR_AGENT=uier bash
+# 远程运行：  curl -fsSL https://cdn.jsdelivr.net/gh/houpe/pmskill@main/install.sh | bash
+#             curl -fsSL https://cdn.jsdelivr.net/gh/houpe/pmskill@main/install.sh | OCR_AGENT=uier bash
 #
 # 可用环境变量：
 #   OCR_AGENT=cher|uier      要装的 agent（默认 cher）
@@ -24,7 +24,7 @@ case "$OCR_AGENT" in
   *) echo "未知的 OCR_AGENT：${OCR_AGENT}（可选 cher、uier）" >&2; exit 1 ;;
 esac
 VERSION="${VERSION:-$LATEST}"
-REPO="${REPO:-houpe/ocr-reviewer}"
+REPO="${REPO:-houpe/pmskill}"
 BRANCH="${BRANCH:-main}"
 PATH_IN_REPO="packages/${OCR_AGENT}/${VERSION}.json"
 
