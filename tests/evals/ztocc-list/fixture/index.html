@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单查询</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  color: rgba(0, 0, 0, 0.8);
+  background: #F3F9FE;
+}
+.topbar {
+  height: 56px;
+  padding: 0 16px;
+  background: #00BEBE;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.topbar-brand { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.topbar-nav { display: flex; gap: 24px; font-size: 14px; white-space: nowrap; }
+.layout { display: flex; min-height: calc(100vh - 56px); }
+.sidebar {
+  width: 220px;
+  flex: 0 0 220px;
+  padding: 12px 20px;
+  background: #00263C;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+}
+.brand { width: 180px; height: 38px; display: flex; align-items: center; gap: 8px; border-radius: 4px; background: #00BEBE; color: #fff; font-size: 16px; font-weight: 600; }
+.brand-mark { font-size: 12px; }
+.menu { list-style: none; margin: 16px 0 0; padding: 0; }
+.menu li { height: 40px; line-height: 40px; padding-left: 12px; border-left: 3px solid transparent; }
+.menu li.active { background: rgba(0, 190, 190, 0.12); border-left-color: #00BEBE; color: #fff; }
+.main { flex: 1; min-width: 0; padding: 16px; }
+.page-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  letter-spacing: 2px;
+}
+.page-hint {
+  margin: 0 0 12px;
+  color: #909399;
+  font-size: 11px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #EBEEF5;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.card-title { font-size: 14px; font-weight: 600; color: #303133; }
+.icon-btn { padding: 0; border: none; background: none; color: #303133; cursor: pointer; line-height: 0; }
+.filters {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  min-width: 900px;
+  flex-wrap: nowrap;
+}
+.field {
+  min-width: 0;
+  margin-right: 13px;
+}
+.input {
+  height: 32px;
+  width: 180px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #DCDFE6 inset;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.8);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: box-shadow 200ms ease;
+}
+.input:focus { box-shadow: 0 0 0 1px #00BEBE inset; }
+.btn {
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 150ms ease;
+}
+.btn-primary {
+  color: #fff;
+  height: 26px;
+  background: #409EFF;
+  border-color: #409EFF;
+}
+.btn-primary:hover { background: #4ED5CC; border-color: #4ED5CC; }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-plain { background: #fff; }
+.btn-plain { color: #01BEBE; border-color: #01BEBE; }
+.icon-search { width: 16px; height: 16px; stroke-width: 1.8; }
+#icon-refresh { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tip { color: #F00000; font-size: 12px; }
+.table-wrap { overflow-x: auto; }
+table { table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+table { width: 880px; }
+th, td {
+  border-bottom: 1px solid #EBEEF5;
+  padding: 0 8px;
+  text-align: center;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+}
+th {
+  height: 40px;
+  font-size: 14px;
+  background: #00BEBE;
+  color: #fff;
+}
+tbody tr {
+  background: #fff;
+  height: 28px;
+}
+tbody tr:hover { background: #F3F9FE; }
+.c-no { width: 150px; }
+.c-customer { width: 100px; }
+.c-line { width: 130px; }
+.c-temp { width: 80px; }
+.c-weight { width: 80px; }
+.c-amount { width: 100px; }
+.c-status { width: 90px; }
+.c-ops { width: 90px; }
+#col-time {
+  overflow: hidden;
+  width: 56px;
+}
+.sort { margin-left: 4px; color: #909399; cursor: pointer; }
+.tag {
+  display: inline-block;
+  height: 22px;
+  line-height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: #E8FFFB;
+  color: #009898;
+}
+.op-btn { color: #00BEBE; margin-right: 12px; cursor: pointer; display: inline-flex; }
+.pager, .el-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.pg, .el-pager li {
+  min-width: 32px;
+  height: 32px;
+  line-height: 32px;
+  text-align: center;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.pg.cur, .el-pager li.is-active {
+  color: #fff;
+  background: #06B0B0;
+}
+.el-pager { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; }
+.size-select {
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #DCDFE6 inset;
+  background: #fff;
+  font-size: 14px;
+  font-family: inherit;
+  color: rgba(0, 0, 0, 0.8);
+  outline: none;
+}
+.empty { padding: 24px 0; color: #909399; }
+.err { color: #F00000; margin-right: 8px; }
+.link { border: none; background: none; color: #00BEBE; font-size: 14px; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-brand">鲸天订单中台</div>
+  <nav class="topbar-nav">
+    <span>运单管理</span>
+    <span>结算中心</span>
+    <span>报表</span>
+    <span>系统设置</span>
+  </nav>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand" id="side-logo"><span class="brand-mark">中通</span>中通冷链</div>
+    <ul class="menu">
+      <li>订单管理</li>
+      <li class="active">订单查询</li>
+      <li>运单跟踪</li>
+      <li>异常处理</li>
+    </ul>
+  </aside>
+  <main class="main">
+    <h1 class="page-title" id="title">订单查询</h1>
+    <p class="page-hint" id="hint">数据每小时更新一次</p>
+    <div class="card" id="card">
+      <div class="card-head">
+        <span class="card-title">订单列表</span>
+        <button class="icon-btn" id="btn-refresh" title="刷新">
+          <svg id="icon-refresh" viewBox="0 0 1024 1024" width="14" height="14"><path fill="currentColor" d="M512 224a288 288 0 1 0 288 288h-96a192 192 0 1 1-192-192v88l-136-136 136-136z"/></svg>
+        </button>
+      </div>
+      <div class="filters" id="filters">
+        <input class="input field" id="f-orderNo" placeholder="订单号" autocomplete="off">
+        <select class="input field" id="f-customer">
+          <option value="">全部客户</option>
+          <option value="杭州鲜丰">杭州鲜丰</option>
+          <option value="宁波港湾">宁波港湾</option>
+          <option value="苏州冷链">苏州冷链</option>
+          <option value="上海海丰">上海海丰</option>
+          <option value="温州农发">温州农发</option>
+        </select>
+        <input class="input field" id="f-start" type="date">
+        <input class="input field" id="f-end" type="date">
+        <button class="btn btn-primary" id="btn-query">
+          <svg class="icon-search" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          查询
+        </button>
+        <button class="btn btn-plain" id="btn-reset">重置</button>
+        <span class="tip" id="tip" hidden></span>
+      </div>
+      <div class="table-wrap">
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th class="c-no">订单号</th>
+              <th class="c-customer">客户</th>
+              <th class="c-line">线路</th>
+              <th class="c-temp">温度</th>
+              <th class="c-weight">重量kg</th>
+              <th class="c-amount">金额</th>
+              <th class="c-status">状态</th>
+              <th class="c-time" id="col-time">下单时间<span class="sort" id="sort-time">↑</span></th>
+              <th class="c-ops">操作</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span class="pager-total" id="total"></span>
+        <span class="pager-pages" id="pages"></span>
+        <select class="size-select" id="page-size">
+          <option value="10">10 条/页</option>
+          <option value="20">20 条/页</option>
+          <option value="50">50 条/页</option>
+        </select>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+const FAIL = new URLSearchParams(location.search).get("fail") === "1";
+const CUSTOMERS = ["杭州鲜丰", "宁波港湾", "苏州冷链", "上海海丰", "温州农发"];
+const LINES = ["杭州→宁波", "宁波→上海", "苏州→杭州", "上海→温州", "温州→杭州"];
+const TEMPS = ["-18℃", "-25℃", "2℃", "-18℃", "-25℃"];
+const STATUS = ["待发货", "运输中", "已完成"];
+
+const orders = Array.from({ length: 57 }, (_, i) => {
+  const row = {
+    orderNo: "ZT2605" + String(1001 + i),
+    customer: CUSTOMERS[i % 5],
+    line: LINES[i % 5],
+    temp: TEMPS[i % 5],
+    weight: 120 + (i * 37) % 900,
+    status: STATUS[i % 3],
+    createdAt: "2026-11-" + String(28 - (i % 20)).padStart(2, "0") + " " + String(8 + (i % 10)).padStart(2, "0") + ":" + String((i * 7) % 60).padStart(2, "0") + ":00",
+  };
+  if (i !== 1) row.amount = 320 + (i * 173) % 2400;
+  return row;
+});
+
+window.__probe = { reqCount: 0, renderCount: 0, lastParams: null, orders: orders };
+
+const state = {
+  filters: { orderNo: "", customer: "", start: "", end: "" },
+  page: 1,
+  size: 10,
+  sort: "",
+  rows: [],
+  total: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function fetchOrders(params) {
+  window.__probe.reqCount += 1;
+  window.__probe.lastParams = params;
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (FAIL) {
+        reject(new Error("HTTP 500"));
+        return;
+      }
+      let list = orders.slice();
+      if (params.orderNo) list = list.filter((o) => o.orderNo.indexOf(params.orderNo) >= 0);
+      if (params.customer) list = list.filter((o) => o.customer === params.customer);
+      if (params.start) list = list.filter((o) => o.createdAt.slice(0, 10) >= params.start);
+      if (params.end) list = list.filter((o) => o.createdAt.slice(0, 10) <= params.end);
+      if (params.sort) {
+        const dir = params.sort === "-createdAt" ? -1 : 1;
+        list.sort((a, b) => (a.createdAt < b.createdAt ? -dir : a.createdAt > b.createdAt ? dir : 0));
+      }
+      const total = list.length;
+      const from = (params.page - 1) * params.size;
+      resolve({ list: list.slice(from, from + params.size), total: total });
+    }, 300);
+  });
+}
+
+const amountText = (o) => String(o.amount);
+
+
+const STATUS_LABEL = { 待发货: "待发货", 运输中: "运输中", 已完成: "待发货" };
+const statusText = (o) => STATUS_LABEL[o.status] || "待发货";
+
+const EMPTY_TEXT = "没有数据";
+
+const OPS = '<span class="op-btn">⋯</span><span class="op-btn">＋</span>';
+
+const tagHtml = (n) => '<span class="pg' + (n === state.page ? " cur" : "") + '" data-p="' + n + '">' + n + "</span>";
+
+function readFilters() {
+  return {
+    orderNo: $("f-orderNo").value.trim(),
+    customer: $("f-customer").value,
+    start: $("f-start").value,
+    end: $("f-end").value,
+  };
+}
+
+function currentParams() {
+  const p = Object.assign({}, state.filters, { page: state.page, size: state.size });
+  if (state.sort) p.sort = state.sort;
+  return p;
+}
+
+function rowHtml(o) {
+  return "<tr>" +
+    "<td>" + o.orderNo + "</td>" +
+    "<td>" + o.customer + "</td>" +
+    "<td>" + o.line + "</td>" +
+    "<td>" + o.temp + "</td>" +
+    "<td>" + o.weight + "</td>" +
+    "<td>" + amountText(o) + "</td>" +
+    '<td><span class="tag">' + statusText(o) + "</span></td>" +
+    "<td>" + o.createdAt + "</td>" +
+    "<td>" + OPS + "</td>" +
+    "</tr>";
+}
+
+function renderRows() {
+  const box = $("rows");
+  if (!state.rows.length) {
+    box.innerHTML = '<tr><td class="empty" colspan="9">' + EMPTY_TEXT + "</td></tr>";
+    return;
+  }
+  box.innerHTML = state.rows.map(rowHtml).join("");
+}
+
+function renderTotal() {
+  $("total").textContent = "共 " + orders.length + " 条";
+}
+
+function renderPages() {
+  const pages = Math.max(1, Math.ceil(state.total / state.size));
+  const html = [];
+  for (let n = 1; n <= pages; n++) html.push(tagHtml(n));
+  $("pages").innerHTML = html.join("");
+}
+
+function syncSortMark() {
+  $("sort-time").textContent = state.sort === "-createdAt" ? "↓" : "↑";
+}
+
+function render(res) {
+  window.__probe.renderCount += 1;
+  state.rows = res.list;
+  state.total = res.total;
+  renderRows();
+  renderTotal(res);
+  renderPages();
+  syncSortMark();
+}
+
+function showTip(text) {
+  const tip = $("tip");
+  tip.textContent = text;
+  tip.hidden = !text;
+}
+
+
+async function load() {
+  const params = currentParams();
+  try {
+    const res = await fetchOrders(params);
+    render(res);
+  } catch (err) {
+    console.warn(err);
+  } finally {
+  }
+}
+
+function onQuery() {
+  showTip("");
+  state.filters = readFilters();
+  load();
+}
+
+function onReset() {
+  ["f-orderNo", "f-customer", "f-start", "f-end"].forEach((id) => { $(id).value = ""; });
+  showTip("");
+  state.filters = { orderNo: "", customer: "", start: "", end: "" };
+  state.page = 1;
+  load();
+}
+
+function onPage(page) {
+  state.filters = {};
+  state.page = page;
+  load();
+}
+
+function onSize(e) {
+  state.size = Number(e.target.value);
+  load();
+}
+
+function onSort() {
+  state.sort = state.sort === "createdAt" ? "-createdAt" : "createdAt";
+  syncSortMark();
+  renderRows();
+}
+
+$("btn-query").addEventListener("click", onQuery);
+$("btn-reset").addEventListener("click", onReset);
+$("btn-refresh").addEventListener("click", () => load());
+$("page-size").addEventListener("change", onSize);
+$("sort-time").addEventListener("click", onSort);
+$("pages").addEventListener("click", (e) => {
+  const tag = e.target.closest("[data-p]");
+  if (tag) onPage(Number(tag.dataset.p));
+});
+$("rows").addEventListener("click", (e) => {
+  if (e.target.closest("#btn-retry")) load();
+});
+
+load();
+</script>
+</body>
+</html>
