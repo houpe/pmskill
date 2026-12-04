@@ -8,7 +8,7 @@
 #
 # 可用环境变量：
 #   OCR_AGENT=cher|uier      要装的 agent（默认 cher）
-#   VERSION=1.0.5        指定版本（默认取该 agent 的最新版）
+#   VERSION=1.0.6        指定版本（默认取该 agent 的最新版）
 #   MIRROR=jsdelivr|gitmirror|ghfast|github   强制使用某个下载源
 #   NPM_REGISTRY=...     覆盖 npm 源（默认 npmmirror）
 #   CLI="npx oh-my-opencode-slim"             换用 npx 而不是 bunx（不设则 bunx 优先、自动回退 npx）
@@ -19,8 +19,8 @@ set -euo pipefail
 
 OCR_AGENT="${OCR_AGENT:-cher}"
 case "$OCR_AGENT" in
-  cher) ID="cher/cher"; LATEST="1.0.5" ;;
-  uier) ID="cher/uier"; LATEST="1.0.4" ;;
+  cher) ID="cher/cher"; LATEST="1.0.6" ;;
+  uier) ID="cher/uier"; LATEST="1.0.5" ;;
   *) echo "未知的 OCR_AGENT：${OCR_AGENT}（可选 cher、uier）" >&2; exit 1 ;;
 esac
 VERSION="${VERSION:-$LATEST}"
@@ -416,7 +416,6 @@ if [ "$WARM_ENGINE" = "1" ]; then
 fi
 
 AGENT_NAME="$OCR_AGENT"
-if [ "$OCR_AGENT" = "uier" ]; then AGENT_DISPLAY="UIer"; else AGENT_DISPLAY="CSer"; fi
 AGENT_ID="$ID"
 AGENT_CLI="$CLI"
 if [ "$OCR_AGENT" = "uier" ]; then
@@ -433,7 +432,7 @@ if [ "$OCR_AGENT" = "uier" ]; then
   EXTRA_HINT="
 uier 点名才启动，依赖 ui-ux-pro-max 和 impeccable 两个 skill（上面已装好）。
 ${MODEL_NOTE}
-图像不可用时，UIer 只把截图标成「未验证」，不会假装看过。
+图像不可用时，uier 只把截图标成「未验证」，不会假装看过。
 "
 else
   TRY_HINT="用 cher 审 feature/x 分支相对 main 的改动"
@@ -445,7 +444,7 @@ fi
 
 cat <<EOF
 
-装好了。重启 opencode 后，agent 列表里会多出 ${AGENT_DISPLAY}（调用名 ${AGENT_NAME}）。
+装好了。重启 opencode 后，agent 列表里会多出 ${AGENT_NAME}。
 
 试一次：
   $TRY_HINT

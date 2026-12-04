@@ -93,10 +93,10 @@ class ManifestTests(unittest.TestCase):
         self.assertIn('项目自身', bundle)
 
     def test_display_names(self):
-        self.assertEqual(latest('cher')['displayName'], 'CSer')
-        self.assertEqual(latest('uier')['displayName'], 'UIer')
-        self.assertTrue(latest('cher')['prompt'].startswith('你是 CSer'))
-        self.assertTrue(latest('uier')['prompt'].startswith('你是 UIer'))
+        self.assertEqual(latest('cher')['displayName'], 'cher')
+        self.assertEqual(latest('uier')['displayName'], 'uier')
+        self.assertTrue(latest('cher')['prompt'].startswith('你是 cher'))
+        self.assertTrue(latest('uier')['prompt'].startswith('你是 uier'))
 
     def test_style_is_detected_not_requested(self):
         bundle = bundle_text()

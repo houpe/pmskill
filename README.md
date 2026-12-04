@@ -4,73 +4,81 @@
 
 | | 设计新页面 | 审一次改动 | 验收一个页面 |
 |---|---|---|---|
-| 类型 | **Skill** · `ztocc-design` | **Agent** · `CSer` | **Agent** · `UIer` |
+| 类型 | **Skill** · `ztocc-design` | **Agent** · `cher` | **Agent** · `uier` |
 | 直接说 | `用 ztocc-design 设计……` | `用 cher 审……` | `用 uier 校验……` |
 | 拿到什么 | 页面结构、组件、token | 分级缺陷报告、规格缺口、影响面 | ZTOCC 规范符合性 + 实测证据 |
 | 改代码 | 不会 | 不会 | 不会 |
 
-> `CSer`、`UIer` 是面板显示名；调用时仍写 `cher`、`uier`。`ztocc-design` 是技能，由主 agent 读取，不能单独“点名启动”。`UIer` 不点名不启动。
+> `cher`、`uier` 是 agent；`ztocc-design` 是技能，由主 agent 读取，不能单独“点名启动”。`uier` 不点名不启动。
 
-当前版本：`cher 1.0.5` · `uier 1.0.4`
+当前版本：`cher 1.0.6` · `uier 1.0.5`
 
 ---
 
-## 一、怎么用
+## 一、一分钟入门
 
-> 还没安装？先看[怎么安装](#二怎么安装)。
+> 还没安装？先看[怎么安装](#二怎么安装)。装好后，直接把下面的话发给主 agent。
+
+它会自动判断项目是**官网 / 后台管理 / 移动端小程序**，不需要你先报产品端。后台管理再分鲸天和客户门户两端，只用于挑组件，不算两种风格。
 
 ### 1. 设计页面
 
-不用先报产品端。说明页面、状态、新建还是改存量即可；它会读项目文件、依赖、路由和页面结构，自动判断属于哪种风格：
+`ztocc-design` 是技能。说清页面和状态即可：
 
-| 自动判断 | 典型信号 | 参照 |
+| 场景 | 直接说 |
+|---|---|
+| 空状态 | 用 ztocc-design 设计扫描查询页的空状态 |
+| 新页面 | 用 ztocc-design 做一个网点录单页 |
+| 改现有页 | 用 ztocc-design 改订单查询页的筛选区，保留现有表头和页签 |
+| 小程序 | 用 ztocc-design 改小程序下单页的按钮，保留现有布局 |
+| 官网 | 用 ztocc-design 写官网首页的冷链服务介绍模块 |
+| 只出规范 | 用 ztocc-design 只给这个页面的字号、间距和颜色，不写代码 |
+
+拿到：页面结构、组件、token。不会改代码。
+
+### 2. 审代码
+
+`cher` 是 agent，只读。工作区、分支、单次提交都能审：
+
+| 场景 | 直接说 |
+|---|---|
+| 工作区 | 用 cher 审这次改动 |
+| 分支 | 用 cher 审 feature/x 相对 main 的改动 |
+| 单提交 | 用 cher 审 a1b2c3d 这个提交 |
+| 金额与重量 | 用 cher 重点审金额、重量和单位换算 |
+| 权限 | 用 cher 重点审越权和租户隔离 |
+| 第二遍 | 用 cher 再独立审一遍，不要看上一轮结论 |
+| 只看缺口 | 用 cher 只列缺规格的业务决策 |
+
+拿到：分级缺陷报告、规格缺口、影响面。不会改代码。主 agent 也会按需自动把「需要缺陷报告」的活派给 `cher`。
+
+### 3. 验收页面
+
+`uier` 是 agent，**只有点名才启动**。它会开真实浏览器，量布局、走交互，并对照 ZTOCC 规范：
+
+| 场景 | 直接说 |
+|---|---|
+| 列表页 | 用 uier 校验订单列表页的筛选区改动 |
+| 空状态 | 用 uier 校验订单查询页的空状态 |
+| 窄屏 | 用 uier 校验设置页在 390 宽下的布局 |
+| 弹窗 | 用 uier 校验新增地址弹窗的打开、关闭和校验提示 |
+| 小程序 | 用 uier 校验小程序下单页的主按钮和底部安全区 |
+| 回归 | 用 uier 校验刚修的表格截断问题 |
+| 只看规范 | 用 uier 只对照 ZTOCC 规范，不测交互 |
+
+拿到：ZTOCC 规范符合性 + 实测证据。不会改代码。
+
+只发截图、只给页面地址，都不算点名。
+
+### 三个名字别搞混
+
+| 名字 | 类型 | 怎么用 |
 |---|---|---|
-| 移动端小程序 | `pages.json`、`uni.scss`、`rpx`、`uni-ui` | 正文 28rpx、主按钮 88rpx、safe-area |
-| 后台管理 · 鲸天 | 深青侧栏、`el-table` | 灰表头 `#FAFAFA`、约 40px 行高 |
-| 后台管理 · 客户门户 | 白侧栏、`el-table-v2` | 白表头、39px 样本 |
-| 官网 | 全幅 Hero、品牌青导航、无登录侧栏 | 68px 导航、营销页留白 |
+| `ztocc-design` | **Skill** | 主 agent 读取，不能单独“点名启动” |
+| `cher` | **Agent** | 可自动委派，也可点名；只读 |
+| `uier` | **Agent** | 只有点名才启动；只读 |
 
-后台管理是**一种风格**，下面按实现分鲸天和门户两端；不要把它当成两种独立风格。`ztoccui` 原型平台是例外：只有明确是原型平台自身或指定 `ztoccui` 时，才用 `#268F61` 绿系。
-
-**新设计用规范目标值；改存量页先对照本端现状。** 两者不一致时分别列出，不把历史差异报成本次回归。
-
-### 2. 提交前审代码
-
-```text
-用 cher 审这次改动
-用 cher 审 feature/x 相对 main 的改动
-用 cher 审 a1b2c3d 这个提交
-```
-
-它会：
-
-- 先亮出审查范围、基准、文件数和覆盖率，范围不对就停；
-- 先找规格，再读代码；找不到规格就记「规格缺口」，不硬判；
-- 严重和高必须给可达路径或最小复现；
-- **只交报告，不改代码。**
-
-主 agent 也会按需自动把「需要缺陷报告」「改动涉及金额/权限/状态/数据写入」这类活派给 `cher`。
-
-### 3. 验收界面
-
-```text
-用 uier 校验订单列表页的筛选区改动
-用 uier 校验设置页在 1280 宽下的布局
-```
-
-它会在真实浏览器里：
-
-- **对照 ZTOCC 规范**：自动判断三种风格（移动端小程序 / 后台管理 / 官网）；后台管理再按 `el-table` / `el-table-v2` 和侧栏颜色区分鲸天与门户，再查颜色、字号、间距、圆角、控件尺寸和同端组件；
-- 量容器和子项的高度、坐标、是否截断或重叠；
-- 走一遍展开、收起、切换页签、开关弹窗；
-- 每条「有问题」都带度量值或截图位置，并标来源；
-- 浏览器不可用、图读不到时写「未验证」，不编结果。
-
-**新页面按规范目标值判；存量页只列现状，历史差异不算本次回归。** 项目不属于 ZTOCC 时，规范只作参考。
-
-**`uier` 不点名不启动。** 只发截图、只给页面地址，都不算点名。
-
-### 用之前，记住五件事
+### 记住五件事
 
 1. **不用先报产品端。** 它从项目文件和页面结构自动判断三种风格；判断不了会写明假设。
 2. **`uier` 点名才启动。** 它不是每次前端改动的例行步骤。
@@ -144,7 +152,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.0.5.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.0.6.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -156,7 +164,7 @@ bunx oh-my-opencode-slim marketplace enable cher/cher --user
 | 变量 | 作用 |
 |---|---|
 | `OCR_AGENT=cher\|uier` | 装哪个 agent，默认 `cher` |
-| `VERSION=1.0.4` | 指定版本，默认取该 agent 最新版 |
+| `VERSION=1.0.6` | 指定版本，默认取该 agent 最新版 |
 | `MIRROR=jsdelivr\|github\|gitmirror\|ghfast` | 强制某个下载源 |
 | `NPM_REGISTRY=...` | 覆盖 npm 源，默认 `registry.npmmirror.com` |
 | `CLI="npx oh-my-opencode-slim"` | 换用指定 CLI |
@@ -194,7 +202,7 @@ jsdelivr 对 `@main` 有约 12 小时缓存；要最新就用 GitHub 直链或�
 
 ---
 
-## 四、CSer（`cher`）：只读代码审查
+## 四、cher：只读代码审查
 
 ### 适合什么时候
 
@@ -267,7 +275,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.0.5.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.0.6.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -278,7 +286,7 @@ coverage_rate
 
 ---
 
-## 五、UIer（`uier`）：点名才启动的界面实测
+## 五、uier：点名才启动的界面实测
 
 ### 适合什么时候
 
@@ -431,7 +439,7 @@ flowchart LR
   "manifest": {
     "id": "cher/cher",
     "agentName": "cher",
-    "version": "1.0.4",
+    "version": "1.0.6",
     "model": { "source": "session" },
     "tools": ["read", "glob", "grep", "bash"],
     "prompt": "..."
@@ -472,7 +480,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.0.5`、`uier 1.0.4`。
+当前：`cher 1.0.6`、`uier 1.0.5`。
 
 ### 跑测试
 
@@ -507,11 +515,13 @@ pmskill/
 │   │   ├── 1.0.2.json           # 旧版，保留升级回归
 │   │   ├── 1.0.3.json           # 上一版
 │   │   ├── 1.0.4.json           # 上一版
-│   │   └── 1.0.5.json           # 当前
+│   │   ├── 1.0.5.json           # 上一版
+│   │   └── 1.0.6.json           # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
-│       └── 1.0.4.json           # 当前
+│       ├── 1.0.4.json           # 上一版
+│       └── 1.0.5.json           # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/
