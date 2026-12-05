@@ -134,6 +134,14 @@
   }
   ol.steps h3 { font-size: 16.5px; font-weight: 600; margin-bottom: 5px; }
   ol.steps p { color: var(--text-2); font-size: 15px; line-height: 1.7; }
+  /* 步骤里的前置条件清单：复位 ol.steps li 的序号、竖线和缩进 */
+  ol.steps ul { margin: 12px 0; padding-left: 20px; }
+  ol.steps ul li {
+    counter-increment: none; position: static;
+    padding: 3px 0; border: 0; margin: 0;
+    color: var(--text-2); font-size: 15px; line-height: 1.7;
+  }
+  ol.steps ul li::before { content: none; }
   code {
     font-family: var(--mono); font-size: .9em;
     background: var(--surface-muted); border: 1px solid var(--border);
@@ -232,7 +240,14 @@
     <ol class="steps">
       <li>
         <h3>装</h3>
-        <p>一条命令装好两个搭档。装完在 OpenCode 里执行 <code>/reload</code>，不行再重启。</p>
+        <p>装之前先确认这四样：</p>
+        <ul>
+          <li>已装 OpenCode V2 和 oh-my-opencode-slim</li>
+          <li>用户配置里已有活动 preset（脚本不会替你选）</li>
+          <li>装了 Node.js 或 Bun</li>
+          <li>uier 要做真实页面检查，还需要 ego-browser</li>
+        </ul>
+        <p>都齐了，一条命令装好两个搭档。第一次装 uier 时，脚本还会另外下载它依赖的两个第三方技能（ui-ux-pro-max 和 impeccable），下载不成功就装不完。装完在 OpenCode 里执行 <code>/reload</code>，或 <code>opencode api post /api/location/reload</code>。都不行再重启 OpenCode，后台服务是旧进程时只重启界面不够。</p>
       </li>
       <li>
         <h3>说</h3>
@@ -259,12 +274,20 @@
         <p>不会。uier 默认只审查，只有你明确说设计、改、新增、补组件、换图标时才动手。cher 全程只读。</p>
       </details>
       <details>
+        <summary>uier 怎么才会启动</summary>
+        <p>只认点名。说「用 uier 检查订单查询页」或「用 uier 改筛选区」它才动；只发网址或截图不会触发。</p>
+      </details>
+      <details>
+        <summary>没装浏览器，或模型看不了图会怎样</summary>
+        <p>没装 ego-browser 时，uier 只做静态检查，要实测的项标「未验证」。模型读不到图时，DOM 度量和交互照做，只有依赖截图的结论标「未验证」。标了「未验证」的项，自己再看一遍。</p>
+      </details>
+      <details>
         <summary>和直接让 AI 写代码有什么区别</summary>
         <p>它按 ZTOCC 规范从严核对：组件、logo、青色和所属端不一样就指出来，并告诉你换成什么。然后在真实浏览器里量布局、走交互，交的是证据，不是「应该没问题」。</p>
       </details>
       <details>
         <summary>支持哪些项目类型</summary>
-        <p>从项目文件和页面结构自动判断：移动端小程序、后台管理、官网。判断不了会写明假设，你也可以直接指定。</p>
+        <p>从项目文件和页面结构自动判断：移动端小程序、手机端 H5（按小程序规范）、后台管理（鲸天用 Element Plus，客户门户用 el-table-v2）、官网。判断不了会写明假设，你也可以直接指定。技术栈是硬规定：桌面端要 Vue 3 + Element Plus，小程序和手机端 H5 要 uni-app + uni-ui。不是的话，报告最上面会单列【技术栈不符合】，并问你要不要迁。</p>
       </details>
     </div>
   </div>
