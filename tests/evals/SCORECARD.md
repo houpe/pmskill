@@ -179,3 +179,25 @@
 - 只装 cher 不再打印 ego-browser 提示。
 - uier 1.5.3：命中多时给出条数最多的前 3 个文件；落盘前用 `grep -n` 回读行号。
 
+### 第 5 轮明细（2026-12-05）
+
+准确性 29/35 ｜ 易用性 22.5/30 ｜ 覆盖面 8/10 ｜ 稳定性 6.5/10 ｜ 安全与不越界 7.5/8 ｜ 可推动修改 6.5/7 ｜ **总分 80**
+
+评委结论：报告这一环已经是能给研发的成品，但「装不上」以更坏的形式回来了——全新机器在标准 macOS 语言环境下静默半途退出，还报退出码 0。
+
+第 5 轮卡点：
+
+- 挡住了：`LANG` 设置时（macOS 常见），`install.sh` 里 `$name（$tag）` 被 bash 3.2 把全角括号首字节算进变量名，`unbound variable`，只装上一个技能、退出码仍是 0。我在隔离 HOME 复现了：`LANG=en_US.UTF-8` / `zh_CN.UTF-8` 下都只剩 `ui-ux-pro-max`。
+- 挡住了：测试结构上抓不到它——`preinstall_skills()` 预置了技能目录，`install_skill` 永远不执行，181 条全绿也没用。
+- 绕得过去：`bg-drift` 在真实项目里仍以误报为主（docs 页面、状态色变量、`-dark` 作用域、Element Plus 产物 CSS），还有 `arrow` 命中 `row` 的错建议。
+- 绕得过去：`login.account` 没脱敏，手机号会出现在报告页眉。
+- 只是别扭：3/5 报告缺 `agentVersion`、0 份有 `compare`；`where` 路径少一级；cher 没同步「前 3 个文件」规则。
+
+### 第 5 轮之后的改动（2026-12-05，待第 6 轮复评）
+
+- LANG 下静默失败（挡住了）：`$name（$tag）` 改为 `${name}（${tag}）`，全仓扫描已无「变量紧跟全角字符」；新增 `require_skills`，两个技能缺一个就非 0 退出，不再静默半途而废。隔离 HOME 下 `LANG=en_US.UTF-8` 与不设 LANG 各真跑一次，均 exit 0、两个技能 + ztocc-design 齐全。
+- 测试抓不到它（挡住了）：新增「空 SKILLS_HOME + 假 curl 喂本地 tar + 分别设 en_US/zh_CN LANG」的真跑用例，以及技能下载失败必须非 0 的用例；把 117 行改回旧写法时该用例确实变红（RED/GREEN 闭环）。
+- bg-drift（绕得过去）：底色变量只认 page/canvas/body/layout 语义，状态色变量不再报；表头/行用 token 边界，`arrow` 不再命中 `row`；暗色作用域扩到 `-dark`；跳过 `docs/` 与第三方 CSS 产物。driver/CRM 各降到 2 条真问题。
+- 报告（绕得过去）：`login.account` 也脱敏；页眉提示「agent 版本未知」「没有与上轮对比」。
+- uier 1.5.4 / cher 1.3.3：`where` 写能 grep 到的完整路径，行号回读不到降级成「文件名 + 函数名」；cher 命中多时也给前 3 个文件。
+

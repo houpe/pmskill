@@ -13,8 +13,10 @@ import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
+import io
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -64,6 +66,9 @@ CLI_CMD = resolve_cli()
 CLI = " ".join(CLI_CMD)
 # 默认版本直接从 install.sh 读，避免测试和脚本各写一份
 LATEST = dict(re.findall(r'(\w+)\) ID="cher/\w+"; LATEST="([^"]+)"', INSTALL_SH.read_text()))
+# 两个 skill 的 tag 和仓库内目录也从脚本读，假 tarball 要与之一致
+TAGS = dict(re.findall(r'(\w+)_TAG="([^"]+)"', INSTALL_SH.read_text()))
+SKILL_DIRS = dict(re.findall(r'(\w+)_DIR="([^"]+)"', INSTALL_SH.read_text()))
 
 # install.sh 走本地 bundle 时要用的外部命令（用于构造无 bunx 的 PATH）
 NEEDED_BINARIES = [
@@ -136,6 +141,34 @@ class InstallTest(unittest.TestCase):
         for name in ("ui-ux-pro-max", "impeccable"):
             (root / name).mkdir(parents=True, exist_ok=True)
             (root / name / "SKILL.md").write_text(f"# {name}\n")
+
+    # 真实下载路径用的假 tarball：顶层目录 <tag>/<技能目录>/SKILL.md，与 GitHub archive 同构
+    SKILL_TARS = (("ui-ux-pro-max", "UIUX"), ("impeccable", "IMPECCABLE"))
+
+    def skill_tarballs(self):
+        root = self.mkdir("tarballs")
+        made = {}
+        for name, key in self.SKILL_TARS:
+            path = root / f"{name}.tar.gz"
+            body = f"# {name}\n".encode()
+            info = tarfile.TarInfo(f"{TAGS[key]}/{SKILL_DIRS[key]}/SKILL.md")
+            info.size = len(body)
+            info.mode = 0o644
+            with tarfile.open(path, "w:gz") as tar:
+                tar.addfile(info, io.BytesIO(body))
+            made[name] = path
+        return made
+
+    def fake_skill_curl(self, fail=False):
+        made = self.skill_tarballs()
+        cases = ""
+        for name, _ in self.SKILL_TARS:
+            body = "exit 22" if fail else 'exec cat "%s"' % made[name]
+            cases += "    *%s*.tar.gz) %s ;;\n" % (name, body)
+        path = self.bin / "curl"
+        path.write_text('#!/bin/sh\nfor a in "$@"; do\n  case "$a" in\n' + cases + "  esac\ndone\nexit 22\n")
+        path.chmod(0o755)
+        return f"{self.bin}:{os.environ['PATH']}"
 
     def corrupt_bundle(self, agent, source_version, target_version, mutate):
         # 损坏夹具：仅用于失败路径，版本号故意前进以触发 update-file
@@ -439,9 +472,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.3"})
-        self.assertEqual(self.installed_version("cher"), "1.3.2")
-        self.assertEqual(self.installed_version("uier"), "1.5.3")
+        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.4"})
+        self.assertEqual(self.installed_version("cher"), "1.3.3")
+        self.assertEqual(self.installed_version("uier"), "1.5.4")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -568,6 +601,26 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.design_skill().read_text(), before)
 
     # ---- skills 目录 ---------------------------------------------------
+    def test_uier_downloads_skills_under_multibyte_locale(self):
+        # 预置技能目录会绕过 install_skill；这里走真实下载路径，抓 bash 3.2 的「$变量（」吞并 bug
+        for lang in ("en_US.UTF-8", "zh_CN.UTF-8"):
+            with self.subTest(lang=lang):
+                shutil.rmtree(self.skills, True)
+                self.skills.mkdir(parents=True, exist_ok=True)
+                result = self.install(agent="uier", LANG=lang, LC_ALL=lang,
+                                      PATH=self.fake_skill_curl())
+                self.assert_success(result)
+                for name in ("ui-ux-pro-max", "impeccable"):
+                    self.assertTrue((self.skills / name / "SKILL.md").is_file(), name)
+                self.assertTrue(self.design_skill().is_file())
+                self.assertNotIn("技能没装全", result.stderr)
+
+    def test_skill_download_failure_exits_nonzero(self):
+        result = self.install(agent="uier", PATH=self.fake_skill_curl(fail=True))
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("技能没装全", result.stderr)
+        self.assertNotIn("装好了", result.stdout)
+
     def test_uiux_skill_repo_is_the_skill_fork(self):
         # 上游仓库改名为 ui-ux-pro-max-skill；旧名 404 会让全新机器装不上 uier
         text = INSTALL_SH.read_text()

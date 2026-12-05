@@ -26,8 +26,10 @@ const FOREIGN_UI = new Set([
   "view-design", "iview", "iview-ui", "view-ui-plus", "naive-ui", "tdesign-vue-next", "tdesign-vue",
   "tdesign-react", "tdesign-miniprogram", "@arco-design/web-vue", "@arco-design/web-react",
 ]);
-// raw/、screenshots/ 是抓取存档与截图，ui-reports/、.uier-tmp/ 是 agent 生成的报告与临时截图，都不是产品代码，扫进来只会淹没真实问题
-const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "ui-reports", ".uier-tmp", "reference-ztoccui", "reference-official-framework", "vendor"]);
+// raw/、screenshots/ 是抓取存档与截图，ui-reports/、.uier-tmp/ 是 agent 生成的报告与临时截图，docs/ 是文档页，都不是产品代码，扫进来只会淹没真实问题
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "ui-reports", ".uier-tmp", "docs", "reference-ztoccui", "reference-official-framework", "vendor"]);
+// 第三方组件库自带的样式产物不是项目自己的设计，一律不扫
+const THIRD_PARTY = /(element-plus|element-ui|vxe|antd|iview)/i;
 // 页面文件才决定「这是不是一个页面项目」；只扫 css 时不判技术栈
 const PAGE_EXTS = new Set([".html", ".htm"]);
 // 无 HTML 的源码目录（.jsx/.tsx）靠依赖认出是页面项目
@@ -40,8 +42,8 @@ const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap",
 // 页面底色只由页面级容器决定；组件自己的灰底（禁用态色块等）不算页面底色（DESIGN.md D5）
 // 按段精确匹配：\b 在 # . 前不成立，单词边界写法永远匹配不到 #app / .app-container
 const PAGE_SEG = /^(?:html|body)(?:\.[\w-]+)*$|^#app$|^\.(?:app-container|main-container|main-wrapper|page-container|layout-container)$|^#console-body$|^\.console-body$|^:root$/;
-// 暗色主题不在规范范围，块内底色与底色变量都不判
-const DARK_CTX = /\.dark\b|\[data-theme|prefers-color-scheme\s*:\s*dark/i;
+// 暗色主题不在规范范围，块内底色与底色变量都不判；主题类可能叫 driver-theme-dark
+const DARK_CTX = /(^|[ .-])dark\b|data-theme|prefers-color-scheme/i;
 
 // 青色只有两个（DESIGN.md §2.1 D4）；下列是明确的色阶与既存值，#004B64 由 wrong-dark-cyan 专管，避免同一行报两条
 const BRAND_LITERALS = new Set([
@@ -50,6 +52,12 @@ const BRAND_LITERALS = new Set([
 ]);
 // 页面底色白名单（DESIGN.md §10 D5）
 const BG_LITERALS = new Set(["F3F9FE", "F2F3F5", "F5F5F5", "FFFFFF"]);
+// 自定义属性只有名字带页面语义词才算页面底色，success/danger 这类状态色不算
+const PAGE_TOKEN = /(^|[-_])(page|canvas|body|layout)([-_]|$)/;
+// 表头/行底色按 token 边界匹配，arrow 里的 row 不算表头
+const TABLE_TOKEN = /(^|[-_])(table|header|row|cell)([-_]|$)/;
+// 只有底色类变量才判：--x-table-ink 是文字色，不是底色
+const BG_VAR = /(^|[-_])(bg|background|canvas)([-_]|$)/;
 
 const RULES = [
   {
@@ -180,21 +188,18 @@ const RULES = [
     title: "页面底色使用了非标值",
     test: (line, sel) => {
       if (!isPageSel(sel)) return null; // 行内样式没有选择器上下文，同样不判
-      const bg = line.match(/(background(?:-color)?)\s*:\s*([^;}]+)/i);
-      const v = line.match(/(--[\w-]*(?:bg|background|canvas))\s*:\s*([^;}]+)/i);
-      const cands = [
-        bg && { prop: bg[1], value: bg[2] },
-        v && { name: v[1], value: v[2] },
-      ].filter(Boolean);
+      // 前置边界：`(--x-background: …)` 这种自定义属性不是普通背景声明
+      const bg = line.match(/(?:^|[\s;{])background(?:-color)?\s*:\s*([^;}]+)/i);
+      const v = line.match(/(--[\w-]+)\s*:\s*([^;}]+)/);
+      const cands = [];
+      if (bg) cands.push({ value: bg[1] });
+      if (v && BG_VAR.test(v[1]) && (PAGE_TOKEN.test(v[1]) || TABLE_TOKEN.test(v[1]))) cands.push({ value: v[2], name: v[1] });
       for (const c of cands) {
         const bad = (c.value.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).find((hex) => !BG_LITERALS.has(hexKey(hex)));
         if (!bad) continue;
-        // 表头/行底色不是页面底色，建议值不同（评委实测：表头变量被建议成业务页底色会带错）
-        if (/table|header|row|cell/i.test((c.name || "") + " " + (c.prop || "")))
-          return `${c.name ? `自定义属性 ${c.name} 用了 ${bad}，` : `${bad} `}表头/行底色应收敛为 #FAFAFA（jt 表头）或 #FFFFFF（MY 门户表头）`;
-        return c.name
-          ? `自定义属性 ${c.name} 用了 ${bad}，不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`
-          : `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;
+        if (!c.name) return `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;
+        if (PAGE_TOKEN.test(c.name)) return `自定义属性 ${c.name} 用了 ${bad}，不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;
+        return `自定义属性 ${c.name} 用了 ${bad}，表头/行底色应收敛为 #FAFAFA（jt 表头）或 #FFFFFF（MY 门户表头）`;
       }
       return null;
     },
@@ -246,7 +251,7 @@ async function collect(target, acc = []) {
   const s = await lstat(target);
   if (s.isSymbolicLink()) abort(`${target} 是符号链接，不跟随到目标`);
   if (s.isFile()) {
-    if ((EXTS.has(extname(target)) && !MINIFIED.test(basename(target))) || isPkgJson(target)) acc.push(target);
+    if ((EXTS.has(extname(target)) && !MINIFIED.test(basename(target)) && !THIRD_PARTY.test(basename(target))) || isPkgJson(target)) acc.push(target);
     return acc;
   }
   if (!s.isDirectory()) return acc; // FIFO / socket 之类，不读
@@ -255,7 +260,7 @@ async function collect(target, acc = []) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
       await collect(join(target, entry.name), acc);
-    } else if (entry.isFile() && EXTS.has(extname(entry.name)) && !MINIFIED.test(entry.name)) {
+    } else if (entry.isFile() && EXTS.has(extname(entry.name)) && !MINIFIED.test(entry.name) && !THIRD_PARTY.test(entry.name)) {
       // isFile() 挡掉命名管道等非普通文件，否则 readFile 会一直等
       acc.push(join(target, entry.name));
     }

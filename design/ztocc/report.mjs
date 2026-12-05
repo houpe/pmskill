@@ -225,7 +225,7 @@ const LOGIN_WAYS = { existing: "已有的登录态", "project-demo": "项目文�
 function login_of(value) {
   if (value === undefined || value === null) return null;
   if (typeof value !== "object" || Array.isArray(value)) fail("login 必须是对象（{ok, method, account, note}）");
-  return { ok: value.ok === true, method: text(value.method), account: text(value.account), note: redact(value.note) };
+  return { ok: value.ok === true, method: text(value.method), account: redact(value.account), note: redact(value.note) };
 }
 
 function count_of(value) {
@@ -297,6 +297,17 @@ function now_text() {
 
 function agent_text(r) {
   return [r.agent, r.agentVersion === "unknown" ? "版本未知" : r.agentVersion].filter(Boolean).join(" ");
+}
+
+function hint_lines(r) {
+  const out = [];
+  if (r.agentVersion === "unknown") out.push("agent 版本未知：建议在 report.json 里补 agentVersion");
+  if (!r.compare) out.push("没有与上轮对比：同一对象再查一次时，读上一轮 report.json 写 compare");
+  return out;
+}
+
+function hints_html(r) {
+  return hint_lines(r).map((hint) => `<p class="meta">${esc(hint)}</p>`).join("");
 }
 
 function meta_line(r) {
@@ -425,7 +436,7 @@ function render_html(r) {
 <style>${STYLE}</style>
 </head>
 <body>
-<header><div class="wrap"><h1>${esc(r.title)}</h1><p class="meta">${meta_line(r)}</p></div></header>
+<header><div class="wrap"><h1>${esc(r.title)}</h1><p class="meta">${meta_line(r)}</p>${hints_html(r)}</div></header>
 <main class="wrap">
 ${main.join("\n")}
 </main>
@@ -470,6 +481,9 @@ function render_md(r) {
   ].filter(([, value]) => value);
   for (const [label, value] of meta) out.push(`- ${label}：${md_cell(value)}`);
   if (meta.length) out.push("");
+  const hints = hint_lines(r);
+  for (const hint of hints) out.push(`> 提示：${hint}`);
+  if (hints.length) out.push("");
   if (r.login && !r.login.ok) {
     out.push("> **没有登录，只检查到登录页**");
     out.push("> 登录后的页面都没有检查，不能当作检查完成。" + md_cell(r.login.note));

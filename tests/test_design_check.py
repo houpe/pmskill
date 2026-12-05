@@ -330,6 +330,40 @@ class CheckTests(unittest.TestCase):
         self.assertEqual([f['rule'] for f in data['findings']], ['bg-drift'], proc.stdout)
         self.assertIn('业务页', data['findings'][0]['message'])
 
+    def test_bg_drift_state_color_vars_are_not_page_background(self):
+        # success/danger 等状态色变量不是页面底色，不能建议改成业务页浅底
+        self.write('bg9.css', ':root { --driver-success-bg: #e8f5e9; }\n:root { --x-danger-bg: #ffd5d5; }\n:root { --pure-theme-content-bg: #f0f2f5; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_bg_drift_page_canvas_var_is_reported(self):
+        self.write('bg10.css', ':root { --page-canvas: #f2f7f4; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('bg-drift', 1)], proc.stdout)
+        self.assertIn('业务页', data['findings'][0]['message'])
+
+    def test_bg_drift_table_token_boundary(self):
+        # 表头/行底色按 token 边界：arrow 里的 row 不算表头；--x-table-ink 是文字色不是底色
+        self.write('bg11.css', ':root { --drp-table-header-bg: #e7f1ec; }\n:root { --carousel-arrow-background: #151515; }\n:root { --drp-table-ink: #1e3431; }\n')
+        proc, data = report(str(self.dir))
+        hits = [(f['rule'], f['line']) for f in data['findings'] if f['rule'] == 'bg-drift']
+        self.assertEqual((proc.returncode, hits), (0, [('bg-drift', 1)]), proc.stdout)
+        self.assertIn('表头', data['findings'][0]['message'])
+
+    def test_bg_drift_dark_theme_class_variants_are_skipped(self):
+        # -dark 结尾的主题类、data-theme 都不是亮色规范范围
+        self.write('bg12.css', 'html.driver-theme-dark { background: #141414; }\nhtml[data-theme="dark"] { background: #141414; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_docs_and_third_party_css_are_skipped(self):
+        # docs/ 是文档页；element-plus 这类产物不是项目自己的样式
+        self.write('ok.css', 'a { color: #00BEBE; }\n')
+        self.write('docs/a.html', '<style>body { background: #f2f7f4; }</style>\n')
+        self.write('public/static/css/element-plus-x.css', 'body { background: #f2f7f4; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
+
     def test_card_shadow_across_lines(self):
         # .el-card 与 box-shadow 不在同一行是最常见写法
         self.write('card.css', '.el-card {\n  background: #fff;\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);\n}\n')

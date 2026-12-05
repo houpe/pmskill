@@ -25,8 +25,8 @@ BRANCH="${BRANCH:-main}"
 
 agent_id() {
   case "$1" in
-    cher) ID="cher/cher"; LATEST="1.3.2" ;;
-    uier) ID="cher/uier"; LATEST="1.5.3" ;;
+    cher) ID="cher/cher"; LATEST="1.3.3" ;;
+    uier) ID="cher/uier"; LATEST="1.5.4" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -114,7 +114,7 @@ install_skill() {
   rm -rf "$SKILLS_HOME/$name"
   cp -R "$src" "$SKILLS_HOME/$name"
   rm -rf "$tmp"
-  echo "   ✓ ${name} 已装到 $SKILLS_HOME/$name（$tag）"
+  echo "   ✓ ${name} 已装到 $SKILLS_HOME/${name}（${tag}）"
 }
 
 with_timeout() {
@@ -161,8 +161,18 @@ warm_engine() {
   echo "   ! 引擎没下下来：设计检测器暂时用不了，参考文档照常。不影响 uier 使用。" >&2
 }
 
+require_skills() {
+  local name
+  for name in ui-ux-pro-max impeccable; do
+    if ! skill_installed "$name"; then
+      echo "✗ 技能没装全：${name}；网络恢复后重跑本脚本" >&2
+      return 1
+    fi
+  done
+}
+
 ensure_skills() {
-  local line
+  local line name repo tag dir site
   echo "→ 检查 uier 依赖的两个 skill（已装的不动）"
   for line in "ui-ux-pro-max|$UIUX_REPO|$UIUX_TAG|$UIUX_DIR|$UIUX_TARBALL" "impeccable|$IMPECCABLE_REPO|$IMPECCABLE_TAG|$IMPECCABLE_DIR|$IMPECCABLE_TARBALL"; do
     IFS='|' read -r name repo tag dir site <<< "$line"
@@ -170,9 +180,11 @@ ensure_skills() {
       echo "   ✓ ${name} 已存在，跳过"
     else
       echo "   装 ${name}"
-      install_skill "$name" "$repo" "$tag" "$dir" "$site" || return 1
+      # 单个失败不中断：两个都试完，最后统一报缺（否则会静默半途而废）
+      install_skill "$name" "$repo" "$tag" "$dir" "$site" || true
     fi
   done
+  require_skills
 }
 
 # ---- uier 内联的 ztocc-design 设计体系 ------------------------------------
@@ -482,6 +494,8 @@ install_agent() {
       fi
     fi
     ensure_skills || return 1
+    # 双保险：不依赖 ensure_skills 内部实现，装 uier 就必须两个技能都在
+    require_skills || return 1
   fi
 
   # 读取失败不能当成「未安装」，否则会覆盖读不出来的旧记录

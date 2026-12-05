@@ -383,6 +383,41 @@ class ReportTests(unittest.TestCase):
         for keep in ('2026-12-05', '1440x900', 'HTTP 400', '0.5'):
             self.assertIn(keep, html)
 
+    def test_login_account_is_redacted(self):
+        # 页眉「登录方式」里带账号，之前原样输出
+        data = dict(FULL, login={'ok': True, 'method': 'user', 'account': '196 1234 5555', 'note': ''})
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('196 1234 5555', body)
+            self.assertIn('196****5555', body)
+
+    def test_missing_version_and_compare_add_header_hints(self):
+        # 真实报告普遍漏写 agentVersion 与 compare，页眉要提醒，但不能拦渲染
+        data = dict(FULL)
+        data.pop('agentVersion')
+        data.pop('compare', None)
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertIn('agent 版本未知：建议在 report.json 里补 agentVersion', body)
+            self.assertIn('没有与上轮对比：同一对象再查一次时，读上一轮 report.json 写 compare', body)
+        self.assertIn('> 提示：agent 版本未知', md)
+        self.assertIn('> 提示：没有与上轮对比', md)
+        self.assertLess(html.index('class="meta"'), html.index('agent 版本未知'))
+        self.assertLess(html.index('agent 版本未知'), html.index('<article'))
+
+    def test_complete_meta_has_no_hints(self):
+        data = dict(FULL, compare={'fixed': 0, 'added': 0, 'remaining': 0, 'note': ''})
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('agent 版本未知', body)
+            self.assertNotIn('没有与上轮对比', body)
+
     def test_findings_sorted_by_severity(self):
         data = dict(FULL, findings=[
             {'id': 'L1', 'severity': '低', 'type': '规范', 'title': '低优先级问题'},
@@ -417,8 +452,9 @@ class ReportTests(unittest.TestCase):
 
     def test_no_compare_section_by_default(self):
         self.assertEqual(self.render(FULL).returncode, 0)
-        self.assertNotIn('与上轮对比', self.text())
-        self.assertNotIn('与上轮对比', self.text('report.md'))
+        # 只断言「没有对比区块」：页眉的「没有与上轮对比」提示是本轮有意新增的文案
+        self.assertNotIn('<h2>与上轮对比</h2>', self.text())
+        self.assertNotIn('## 与上轮对比', self.text('report.md'))
 
     def test_rendered_html_passes_design_check(self):
         data = dict(FULL, title='订单列表页界面检查')
