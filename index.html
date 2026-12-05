@@ -11,6 +11,7 @@
      h1 用衬线是这张卡的硬要求（Georgia / Songti SC），是 Claude 的辨识点。 */
   :root {
     --primary: #B84B2A;
+    --primary-deep: #9E3D21;
     --primary-ink: #FFFFFF;
     --secondary: #2F6F5B;
     --bg: #FAF8F4;
@@ -74,20 +75,43 @@
     transition: background .15s, border-color .15s;
   }
   .btn-primary { background: var(--primary); color: var(--primary-ink); }
-  .btn-primary:hover { background: #9E3D21; }
+  .btn-primary:hover { background: var(--primary-deep); }
   .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
   .btn-ghost:hover { border-color: #CFC6B8; }
+  /* 安装命令是首屏主动作：底色分组，不加框；右侧「复制」是主按钮 */
   .install {
-    margin-top: 22px;
+    margin-top: 26px;
+    display: flex; align-items: center; gap: 14px;
     background: var(--surface-muted);
-    border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 13px 16px;
+    padding: 10px 10px 10px 16px;
     font-family: var(--mono); font-size: 13px; line-height: 1.6;
     color: var(--text-2);
-    white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
   }
-  .install .sign { color: var(--primary); user-select: none; }
+  .install .cmd { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+  .install .nb { white-space: nowrap; }
+  .install .sign { color: var(--primary-deep); user-select: none; }
+  .copy {
+    flex: none; cursor: pointer;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 500;
+    color: var(--primary-ink); background: var(--primary);
+    border: 0; border-radius: 10px; padding: 8px 16px;
+    transition: background .15s;
+  }
+  .copy:hover { background: var(--primary-deep); }
+  .links { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 20px; font-size: 14.5px; }
+  .links a {
+    color: var(--text-2); text-decoration: underline;
+    text-decoration-color: var(--border); text-underline-offset: 4px;
+  }
+  .links a:hover { color: var(--primary-deep); text-decoration-color: var(--primary-deep); }
+  /* 主角：一份真实报告的截图，图片本身不加框 */
+  .proof { display: block; margin-top: 40px; text-decoration: none; }
+  .proof img {
+    display: block; width: 100%; height: auto; border-radius: 20px;
+    box-shadow: 0 18px 44px -18px rgba(28, 25, 23, .22);
+  }
+  .proof-cap { display: block; margin-top: 12px; font-size: 13.5px; color: var(--text-2); }
 
   section { padding: 72px 0; border-top: 1px solid var(--border); }
   h2 {
@@ -110,12 +134,22 @@
   .card:hover { transform: translateY(-2px); box-shadow: 0 16px 38px -14px rgba(28, 25, 23, .12); }
   .card .tag {
     display: inline-block; font-family: var(--mono); font-size: 12px;
-    color: var(--primary); background: var(--surface-muted);
+    color: var(--primary-deep); background: var(--surface-muted);
     padding: 3px 9px; border-radius: 8px; margin-bottom: 14px;
     word-break: break-all;
   }
   .card h3 { font-family: var(--serif); font-size: 19px; font-weight: 600; margin-bottom: 8px; line-height: 1.35; }
   .card p { font-size: 14.5px; line-height: 1.7; color: var(--text-2); }
+
+  /* 报告三种文件：连续排版，用分隔线分组，不套卡片 */
+  .files { margin: 0; }
+  .files > div {
+    display: grid; grid-template-columns: 170px 1fr; gap: 24px;
+    padding: 18px 0; border-top: 1px solid var(--border);
+  }
+  .files > div:last-child { border-bottom: 1px solid var(--border); }
+  .files dt { font-family: var(--mono); font-size: 14px; color: var(--primary-deep); }
+  .files dd { margin: 0; color: var(--text-2); }
 
   ol.steps { list-style: none; counter-reset: step; }
   ol.steps li {
@@ -177,7 +211,11 @@
     section { padding: 52px 0; }
     .wrap { padding: 0 20px; }
     h1 { font-size: 34px; }
-    .install { font-size: 12px; padding: 12px; }
+    .install { font-size: 12px; padding: 8px 8px 8px 12px; gap: 10px; }
+    .copy { padding: 7px 12px; }
+    .files > div { grid-template-columns: 1fr; gap: 4px; }
+    .proof { margin-top: 32px; }
+    .proof img { aspect-ratio: 390 / 778; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; scroll-behavior: auto !important; }
@@ -201,12 +239,23 @@
 <header>
   <div class="wrap">
     <h1>按 <em>ZTOCC</em> 规范<br>改界面，审代码。</h1>
-    <p class="lede">说清楚要改什么就行。uier 按同端规范改，改完在真实浏览器里自验一遍；cher 在合并前挑代码毛病，也看 UI 逻辑。都不用你懂 Git 或构建。</p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="#use">看看怎么用</a>
-      <a class="btn btn-ghost" href="https://github.com/houpe/pmskill">源码</a>
+    <p class="lede">pmskill 是给 ZTOCC 产品经理和研发用的 AI 搭档：uier 按规范查页面、改界面，改完在真实浏览器里自验一遍；cher 只读审代码和 UI 逻辑。装一条命令，不用懂 Git。</p>
+    <div class="install">
+      <span class="cmd"><span class="sign">$ </span>curl -fsSL https://pmskill.ztocc.work/<wbr><span class="nb">install.sh | bash</span></span>
+      <button class="copy" type="button" aria-live="polite" data-copy="curl -fsSL https://pmskill.ztocc.work/install.sh | bash">复制</button>
     </div>
-    <div class="install"><span class="sign">$ </span>curl -fsSL https://pmskill.ztocc.work/install.sh | bash</div>
+    <div class="links">
+      <a href="#use">怎么用</a>
+      <a href="/sample-report/report.html">看样例报告</a>
+      <a href="https://github.com/houpe/pmskill">源码</a>
+    </div>
+    <a class="proof" href="/sample-report/report.html">
+      <picture>
+        <source media="(max-width: 640px)" srcset="assets/report-preview-m.webp" width="390" height="778">
+        <img src="assets/report-preview.webp" width="1120" height="710" alt="样例报告首屏：最上面是技术栈不符合提示，下面是问题数量统计、筛选按钮和问题列表">
+      </picture>
+      <span class="proof-cap">样例报告（靶场页面，不是真实项目）：28 条问题，按严重度分级，每条带截图证据。</span>
+    </a>
   </div>
 </header>
 
@@ -266,23 +315,20 @@
   <div class="wrap">
     <h2>报告是文件，不是聊天记录</h2>
     <p class="sub">每次检查都落在被检查项目根目录的 <code>ui-reports/&lt;时间-对象&gt;/</code>，目录自带 .gitignore，不进 git。</p>
-    <div class="grid">
-      <div class="card">
-        <span class="tag">report.html</span>
-        <h3>给产品经理看</h3>
-        <p>双击就能打开，带截图，可按严重度和类型筛选。先看高的，再看最上面的【技术栈不符合】。</p>
+    <dl class="files">
+      <div>
+        <dt>report.html</dt>
+        <dd>给产品经理看：双击就能打开，带截图，可按严重度和类型筛选。先看高的，再看最上面的【技术栈不符合】。</dd>
       </div>
-      <div class="card">
-        <span class="tag">report.md</span>
-        <h3>给研发贴 PR</h3>
-        <p>同一次检查的纯文本版，每条都带现状、实测证据和改成什么，直接贴进 PR 或工单。</p>
+      <div>
+        <dt>report.md</dt>
+        <dd>给研发贴 PR：同一次检查的纯文本版，每条都带现状、实测证据和改成什么。</dd>
       </div>
-      <div class="card">
-        <span class="tag">report.json</span>
-        <h3>给程序读</h3>
-        <p>结构化结果，方便接进自己的看板或统计，不用再解析聊天记录。</p>
+      <div>
+        <dt>report.json</dt>
+        <dd>给程序读：结构化结果，方便接进自己的看板或统计。</dd>
       </div>
-    </div>
+    </dl>
     <div class="hero-actions" style="margin-top: 28px">
       <a class="btn btn-ghost" href="/sample-report/report.html">看一份样例报告</a>
       <span class="sub" style="margin: 0">靶场页面，不是真实项目。</span>
@@ -328,6 +374,25 @@
     <div><a href="https://github.com/houpe/pmskill">GitHub</a></div>
   </div>
 </footer>
+<script>
+  // 复制安装命令；file:// 等非安全上下文没有 clipboard API，退回选中文本再复制
+  const btn = document.querySelector(".copy");
+  const cmd = document.querySelector(".install .cmd");
+  btn.addEventListener("click", async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(btn.dataset.copy); ok = true; } catch {}
+    if (!ok) {
+      const range = document.createRange();
+      range.setStart(cmd, 1); range.setEnd(cmd, cmd.childNodes.length);
+      const sel = getSelection();
+      sel.removeAllRanges(); sel.addRange(range);
+      ok = document.execCommand("copy");
+      sel.removeAllRanges();
+    }
+    btn.textContent = ok ? "已复制" : "请手动复制";
+    setTimeout(() => { btn.textContent = "复制"; }, 1600);
+  });
+</script>
 
 </body>
 </html>
