@@ -26,7 +26,7 @@ BRANCH="${BRANCH:-main}"
 agent_id() {
   case "$1" in
     cher) ID="cher/cher"; LATEST="1.3.3" ;;
-    uier) ID="cher/uier"; LATEST="1.5.7" ;;
+    uier) ID="cher/uier"; LATEST="1.5.8" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -121,6 +121,16 @@ with_timeout() {
   # macOS 没有 timeout 命令，用 perl 的 alarm
   local secs="$1"; shift
   perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
+}
+
+quiet_run() {
+  # $1 日志文件；其余是命令。成功静音，失败把日志原样打到 stderr（保住失败可见）
+  local log="$1"; shift
+  if "$@" > "$log" 2>&1; then
+    return 0
+  fi
+  cat "$log" >&2
+  return 1
 }
 
 reap_engine() {
@@ -522,17 +532,18 @@ install_agent() {
 
   if [ -z "$cur" ]; then
     echo "→ 导入（首次安装 ${id}@${version}）"
-    $CLI marketplace import "$bundle" || return 1
+    quiet_run "$TMP/import-${agent}.json" $CLI marketplace import "$bundle" || return 1
   elif [ "$cur" = "$version" ]; then
     echo "→ 已安装 ${id}@${cur}：同版本按幂等导入"
-    $CLI marketplace import "$bundle" || return 1
+    quiet_run "$TMP/import-${agent}.json" $CLI marketplace import "$bundle" || return 1
   else
     echo "→ 切换版本 ${id}：${cur} → ${version}"
-    $CLI marketplace update-file "$bundle" || return 1
+    quiet_run "$TMP/import-${agent}.json" $CLI marketplace update-file "$bundle" || return 1
   fi
+  echo "   ✓ ${id}@${version} 已导入"
 
   echo "→ 启用（用户级，所有项目可用）"
-  if ! $CLI marketplace enable "$id" --user; then
+  if ! quiet_run "$TMP/enable-${agent}.log" $CLI marketplace enable "$id" --user; then
     if [ "$PRESET_READY" = "1" ]; then
       enable_failed
       return 1
@@ -549,7 +560,7 @@ install_agent() {
       echo "✗ 自动建 preset 超时（${preset_timeout} 秒）：网络或本地 CLI 卡住，重跑或手动 \`$CLI install\`。" >&2
       return 1
     fi
-    if ! $CLI marketplace enable "$id" --user; then
+    if ! quiet_run "$TMP/enable-${agent}.log" $CLI marketplace enable "$id" --user; then
       enable_failed
       return 1
     fi

@@ -10,6 +10,7 @@ HOME、XDG_*、OPENCODE_CONFIG_DIR、SKILLS_HOME、TMPDIR、工作目录全部�
 """
 import json
 import os
+import sys
 import re
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 INSTALL_SH = REPO / "install.sh"
+COMMAND_SH = REPO / "install.command"
 PACKAGES = REPO / "packages"
 DESIGN_ROOT = REPO / "design" / "ztocc"
 BASH = "/bin/bash"
@@ -46,6 +48,8 @@ def resolve_cli():
         path = Path(explicit).expanduser()
         if not path.is_file():
             raise RuntimeError(f"OH_MY_CLI_JS 指向的 CLI 不存在：{path}")
+        if path.suffix not in (".js", ".mjs", ".cjs"):
+            raise RuntimeError(f"OH_MY_CLI_JS 请指向 dist/cli/index.js：{path} 是包装脚本（如 bun 入口），node 跑不了它")
         return [str(NODE), str(path)]
     for candidate in (
         REPO / "node_modules/oh-my-opencode-slim/dist/cli/index.js",
@@ -202,6 +206,20 @@ class InstallTest(unittest.TestCase):
             env["VERSION"] = version
         command = [BASH] if stdin is not None else [BASH, str(self.repo / "install.sh")]
         return subprocess.run(command, cwd=str(self.cwd), env=env, input=stdin,
+                              capture_output=True, text=True, errors="replace", timeout=180)
+
+    def run_command(self, stdin="", **extra):
+        # install.command 双击入口：复制进假仓库，open 换成只记录不弹浏览器
+        command = self.repo / "install.command"
+        shutil.copy2(COMMAND_SH, command)
+        command.chmod(0o755)
+        opener = self.bin / "open"
+        opener.write_text(f'#!/bin/sh\necho "$@" >> "{self.tmp}/open.log"\n')
+        opener.chmod(0o755)
+        env = self.env(**extra)
+        env.setdefault("OCR_AGENT", "cher")
+        env["PATH"] = f"{self.bin}:{env['PATH']}"
+        return subprocess.run([BASH, str(command)], cwd=str(self.cwd), env=env, input=stdin,
                               capture_output=True, text=True, errors="replace", timeout=180)
 
     def cli(self, *args, **extra):
@@ -473,9 +491,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.7"})
+        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.8"})
         self.assertEqual(self.installed_version("cher"), "1.3.3")
-        self.assertEqual(self.installed_version("uier"), "1.5.7")
+        self.assertEqual(self.installed_version("uier"), "1.5.8")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -861,6 +879,16 @@ exec {CLI} "$@"
         self.assertNotIn("ego-browser", result.stdout)
 
     # ---- 收尾例子按已装 agent 出 ----------------------------------------
+    def test_wrapper_cli_gets_actionable_error(self):
+        # 指到 bun 包装脚本时给出「请指向 dist/cli/index.js」，而不是后面的「无法读取已安装列表」
+        proc = subprocess.run(
+            [sys.executable, "-c", "import tests.test_install as t; t.resolve_cli()"],
+            capture_output=True, text=True, env={**os.environ, "OH_MY_CLI_JS": str(REPO / "install.sh")},
+            cwd=str(REPO),
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("dist/cli/index.js", proc.stderr)
+
     def test_final_summary_uses_display_names(self):
         # PM 看到的是 uier / cher，不是内部 id cher/uier
         self.preinstall_skills()
@@ -940,6 +968,36 @@ exec {CLI} "$@"
         self.assert_success(result)
         self.assertNotIn("继承当前会话", result.stdout)
         self.assertIn("不是继承会话", result.stdout)
+
+    # ---- 安装输出不喷原始 JSON ------------------------------------------
+    def test_install_output_hides_raw_cli_json(self):
+        result = self.install()
+        self.assert_success(result)
+        self.assertIn(f"✓ cher/cher@{LATEST['cher']} 已导入", result.stdout)
+        self.assertNotIn('"manifest"', result.stdout)
+        self.assertNotIn('"enabled": true', result.stdout)
+        self.assertLess(len(result.stdout.splitlines()), 60)
+
+    # ---- 双击脚本 install.command ---------------------------------------
+    def test_install_command_is_executable(self):
+        self.assertTrue(COMMAND_SH.is_file(), f"缺少 {COMMAND_SH}")
+        self.assertTrue(os.access(COMMAND_SH, os.X_OK), "install.command 不可执行")
+        text = COMMAND_SH.read_text()
+        self.assertIn("install.sh", text)
+        self.assertIn("open https://pmskill.ztocc.work", text)
+
+    def test_install_command_opens_site_on_success(self):
+        result = self.run_command()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("装好了。回到 OpenCode，说一句：用 uier 检查这个页面", result.stdout)
+        self.assertIn("https://pmskill.ztocc.work/", (self.tmp / "open.log").read_text())
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+
+    def test_install_command_holds_on_failure(self):
+        result = self.run_command(OCR_AGENT="bogus")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("安装没完成，把上面的输出发给技术同事", result.stdout)
+        self.assertFalse((self.tmp / "open.log").exists(), "失败时不该打开浏览器")
 
 
 if __name__ == "__main__":

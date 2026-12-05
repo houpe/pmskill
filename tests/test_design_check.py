@@ -369,6 +369,28 @@ class CheckTests(unittest.TestCase):
         self.assertIn('#FAFAFA', msg)
         self.assertNotIn('业务页', msg)
 
+    def test_ts_color_literal_is_scanned(self):
+        # .ts/.js 也要扫颜色：CRM 的 store/modules/epTheme.ts 里 return "#409eff" 曾被漏掉
+        self.write('src/store/epTheme.ts', 'export const theme = () => {\n  return "#409eff";\n};\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned']), (1, 1), proc.stdout)
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('banned-blue', 2)], proc.stdout)
+
+    def test_js_non_style_string_does_not_report_style_rules(self):
+        # 脚本里字符串不是样式声明：只有颜色类规则在 .ts/.js 上跑，间距类不跑
+        self.write('src/a.js', 'const x = "padding: 13px";\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_bg_drift_title_matches_hit_kind(self):
+        # 表头/行命中不能顶着「页面底色」的标题，标题要按命中类型给
+        self.write('bg13.css', ':root { --drp-table-header-bg: #e7f1ec; }\n:root { --drp-canvas: #f2f7f4; }\n')
+        proc, data = report(str(self.dir))
+        titles = [f['title'] for f in data['findings']]
+        self.assertEqual([f['rule'] for f in data['findings']], ['bg-drift', 'bg-drift'], proc.stdout)
+        self.assertIn('表头/行', titles[0])
+        self.assertIn('页面底色', titles[1])
+
     def test_bg_drift_canvas_var_still_page_background(self):
         self.write('bg10.css', ':root { --drp-canvas: #f2f7f4 }\n')
         proc, data = report(str(self.dir))

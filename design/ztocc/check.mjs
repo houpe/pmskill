@@ -3,7 +3,8 @@
  * ZTOCC 设计体系检查器（只读静态启发式）
  *
  * 用法：
- *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / WXSS / Vue / JSX / TSX / HTML（依赖取最近的 package.json）
+ *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / WXSS / Vue / JSX / TSX / JS / TS / HTML（依赖取最近的 package.json）
+ *                                          # .js/.ts 只跑颜色类规则（脚本里的字符串不是样式声明）
  *   node check.mjs src --json              # 机器可读输出
  *   node check.mjs src --quiet             # 只输出违规项
  *
@@ -15,7 +16,10 @@
 import { readdir, readFile, lstat } from "node:fs/promises";
 import { join, extname, basename, relative, dirname, resolve, isAbsolute } from "node:path";
 
-const EXTS = new Set([".css", ".scss", ".less", ".sass", ".wxss", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
+const EXTS = new Set([".css", ".scss", ".less", ".sass", ".wxss", ".vue", ".jsx", ".tsx", ".js", ".ts", ".html", ".htm"]);
+// 脚本里大部分字符串不是样式声明（"padding: 13px" 之类），只有颜色类规则在 .js/.ts 上跑
+const SCRIPT_EXTS = new Set([".js", ".ts"]);
+const SCRIPT_RULES = new Set(["banned-blue", "default-link-blue", "brand-literal", "wrong-dark-cyan", "board-color-leak", "bg-drift"]);
 // 压缩产物（*.min.css 等）混在源码目录里只贡献噪声
 const MINIFIED = /\.min\.(css|js|jsx|tsx|html?|vue)$/i;
 // 构建产物（带哈希的 CSS 如 index-CmsYh8RM.css）不是源码，扫进来只制造假阳性
@@ -201,7 +205,7 @@ const RULES = [
         if (!bad) continue;
         if (!c.name) return `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;
         if (PAGE_TOKEN.test(c.name)) return `自定义属性 ${c.name} 用了 ${bad}，不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;
-        return `自定义属性 ${c.name} 用了 ${bad}，表头/行底色应收敛为 #FAFAFA（jt 表头）或 #FFFFFF（MY 门户表头）`;
+        return { title: "表头/行底色非标", message: `自定义属性 ${c.name} 用了 ${bad}，表头/行底色应收敛为 #FAFAFA（jt 表头）或 #FFFFFF（MY 门户表头）` };
       }
       return null;
     },
@@ -529,6 +533,7 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
   const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
   scanned++;
   texts.set(file, text);
+  const script = SCRIPT_EXTS.has(extname(file));
   const lines = text.split(/\r?\n/);
   let inBlock = false; // 跨行块注释
   let ctx = { sel: "", pending: "" }; // 选择器上下文，供跨行规则判断
@@ -544,16 +549,17 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
     ctx.rotate = rot;
     const norm = rgbToHex(code); // 归一化只给规则用，snippet 仍是原文
     for (const rule of RULES) {
+      if (script && !SCRIPT_RULES.has(rule.id)) continue;
       const msg = rule.test(norm, ctx.sel, line, ctx);
       if (msg) {
-        // 规则默认整条同级；返回 {level,message} 时按行降级（如 ≤0.5px 字距降为建议）
-        const { level, message } = typeof msg === "string" ? { level: rule.level, message: msg } : msg;
+        // 规则默认整条同级；返回 {level,message,title} 时按行覆盖（如字距降级、表头底色换标题）
+        const { level = rule.level, message, title = rule.title } = typeof msg === "string" ? { message: msg } : msg;
         findings.push({
           file: outPath(file),
           line: i + 1,
           rule: rule.id,
           level,
-          title: rule.title,
+          title,
           message,
           snippet: line.trim().slice(0, 140),
         });
