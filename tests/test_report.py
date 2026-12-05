@@ -147,6 +147,39 @@ class ReportTests(unittest.TestCase):
         self.assertTrue((target / 'report.md').is_file())
         self.assertFalse((self.dir / 'report.html').exists())
 
+    def test_login_missing_shows_banner(self):
+        # 没登录时报告最上面必须有醒目提示，不能让人以为检查完了
+        data = {'schema': 1, 'kind': 'ui-check', 'title': '没登录的报告', 'findings': [],
+                'login': {'ok': False, 'method': 'none', 'note': '登录需要 UAS 账号'}}
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html = self.text()
+        self.assertIn('没有登录，只检查到登录页', html)
+        self.assertIn('登录需要 UAS 账号', html)
+        self.assertIn('没有登录，只检查到登录页', self.text('report.md'))
+        self.assertLess(html.index('没有登录，只检查到登录页'), html.index('<article') if '<article' in html else len(html))
+
+    def test_login_demo_is_noted_not_alerted(self):
+        data = {'schema': 1, 'kind': 'ui-check', 'title': 'mock 登录的报告', 'findings': [],
+                'login': {'ok': True, 'method': 'mock', 'account': 'demo', 'note': ''}}
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html = self.text()
+        self.assertIn('项目自带的 mock 网关', html)
+        self.assertIn('demo', html)
+        self.assertNotIn('没有登录', html)
+
+    def test_no_login_field_has_no_alert(self):
+        proc = self.render({'schema': 1, 'kind': 'ui-check', 'title': '没写 login', 'findings': []})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn('没有登录', self.text())
+        self.assertNotIn('登录方式', self.text())
+
+    def test_login_not_object_exits_2(self):
+        proc = self.render({'schema': 1, 'kind': 'ui-check', 'title': 'login 写错', 'findings': [], 'login': 'yes'})
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('login', proc.stderr)
+
     def test_rendered_html_passes_design_check(self):
         data = dict(FULL, title='订单列表页界面检查')
         data['findings'] = [

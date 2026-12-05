@@ -139,6 +139,13 @@ class ManifestTests(unittest.TestCase):
             for item in ('ui-reports/', 'report.json', 'report.mjs', 'report.html', '!.gitignore'):
                 self.assertIn(item, prompt, f'{agent} 提示词缺少落盘说明 {item}')
 
+    def test_login_ladder_ships(self):
+        # 登录：先用项目自带的演示办法，没有就请用户登录，都不行才标未验证并醒目提示。
+        prompt = latest('uier')['prompt']
+        for item in ('先找项目自带的登录办法', '请在浏览器里登录，登录后我继续', '不猜密码',
+                     '本次没有登录，只检查到登录页', '"ok": false'):
+            self.assertIn(item, prompt, f'uier 提示词缺少登录规则 {item}')
+
     def test_display_names(self):
         self.assertEqual(latest('cher')['displayName'], 'cher')
         self.assertEqual(latest('uier')['displayName'], 'uier')

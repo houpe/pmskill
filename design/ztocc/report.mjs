@@ -195,6 +195,23 @@ function read_json(file) {
   }
 }
 
+const LOGIN_WAYS = { existing: "已有的登录态", "project-demo": "项目文档给出的演示账号", mock: "项目自带的 mock 网关", user: "用户本人登录", "temp-account": "调用方给的临时账号" };
+
+function login_of(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) fail("login 必须是对象（{ok, method, account, note}）");
+  return { ok: value.ok === true, method: text(value.method), account: text(value.account), note: text(value.note) };
+}
+
+function login_text(r) {
+  if (!r.login || !r.login.ok) return "";
+  return [LOGIN_WAYS[r.login.method] || r.login.method, r.login.account ? "账号 " + r.login.account : ""].filter(Boolean).join("，");
+}
+
+function login_alert_html(l) {
+  return `<section class="alert"><h2>没有登录，只检查到登录页</h2><p>登录后的页面都没有检查，不能当作检查完成。${esc(l.note)}</p></section>`;
+}
+
 function normalize(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("report.json 的最外层必须是 JSON 对象");
   if (data.schema !== 1) fail(`schema 必须是 1，实际是 ${JSON.stringify(data.schema)}`);
@@ -217,6 +234,7 @@ function normalize(data) {
     dataSource: text(data.dataSource),
     environment: text(data.environment),
     stackMismatch: mismatch_of(data.stackMismatch),
+    login: login_of(data.login),
     checks: records(data.checks, ["command", "exit", "result"]),
     passed: strings(data.passed),
     specGaps: records(data.specGaps, ["where", "question", "missing", "who"]),
@@ -245,6 +263,7 @@ function meta_line(r) {
   add("视口", r.viewports.join("、"));
   add("数据来源", r.dataSource);
   add("环境", r.environment);
+  add("登录方式", login_text(r));
   add("开始时间", r.startedAt);
   add("agent", [r.agent, r.agentVersion].filter(Boolean).join(" "));
   return items.join(" · ");
@@ -325,6 +344,7 @@ function finding_html(f) {
 
 function render_html(r) {
   const main = [];
+  if (r.login && !r.login.ok) main.push(login_alert_html(r.login));
   if (r.stackMismatch) main.push(alert_html(r.stackMismatch));
   main.push(counts_html(r));
   const findings = r.findings.length ? r.findings.map(finding_html).join("") : '<p class="empty">没有发现问题。</p>';
@@ -389,11 +409,17 @@ function render_md(r) {
     ["视口", r.viewports.join("、")],
     ["数据来源", r.dataSource],
     ["环境", r.environment],
+    ["登录方式", login_text(r)],
     ["开始时间", r.startedAt],
     ["agent", [r.agent, r.agentVersion].filter(Boolean).join(" ")],
   ].filter(([, value]) => value);
   for (const [label, value] of meta) out.push(`- ${label}：${md_cell(value)}`);
   if (meta.length) out.push("");
+  if (r.login && !r.login.ok) {
+    out.push("> **没有登录，只检查到登录页**");
+    out.push("> 登录后的页面都没有检查，不能当作检查完成。" + md_cell(r.login.note));
+    out.push("");
+  }
   if (r.stackMismatch) {
     const m = r.stackMismatch;
     out.push("> **技术栈不符合**");
