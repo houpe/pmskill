@@ -565,6 +565,36 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
 
+    def test_hashed_build_css_is_skipped(self):
+        # 带哈希的打包产物（index-CmsYh8RM.css）不是源码，扫进来只制造假 🚫
+        self.write('ok.css', 'a { color: #00BEBE; }\n')
+        self.write('public/static/css/index-CmsYh8RM.css', 'a { color: #409EFF; }\n')
+        self.write('src/style/index.css', 'a { color: #409EFF; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned'], data['total']), (1, 2, 1), proc.stdout)
+        self.assertEqual({f['file'] for f in data['findings']}, {'src/style/index.css'})
+        self.assertEqual([f['rule'] for f in data['findings']], ['banned-blue'])
+
+    def test_static_dir_outside_public_is_still_scanned(self):
+        # 只有 public/static/ 是打包输出；别的 static/ 仍按源码扫（文件名无哈希）
+        self.write('static/index.css', 'a { color: #409EFF; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([f['rule'] for f in data['findings']], ['banned-blue'], proc.stdout)
+
+    def test_small_letter_spacing_is_warning(self):
+        # ≤0.5px 的字距微调属改进，不是必须修，退出码不受影响
+        self.write('ls.css', '.t { letter-spacing: 0.2px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('letter-spacing', '⚠️')], proc.stdout)
+        self.assertIn('微调', data['findings'][0]['message'])
+
+    def test_large_letter_spacing_stays_blocking(self):
+        # > 0.5px 仍按 🚫（既有 4px 用例之外，再确认边界 2px）
+        self.write('ls.css', '.t { letter-spacing: 2px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['level'] for f in data['findings']]), (1, ['🚫']), proc.stdout)
+
     @unittest.skipIf(os.geteuid() == 0, 'root 无视文件权限')
     def test_unreadable_file_exits_2(self):
         path = self.write('locked.css', 'a { color: #00BEBE; }\n')

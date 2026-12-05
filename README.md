@@ -1,5 +1,7 @@
 # pmskill
 
+> **给产品经理**：装的事交给 IT（把「[把这段发给 IT](#自己装不了把这段发给-it)」整段转过去）。装好以后你只要说一句「用 uier 检查这个页面」，报告会落在项目的 `ui-reports/` 里，双击就能看。
+
 **ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 2 个 agent：
 
 | | 改界面 | 审代码 |
@@ -11,7 +13,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.3.3` · `uier 1.5.6`
+当前版本：`cher 1.3.3` · `uier 1.5.7`
 
 ---
 
@@ -205,7 +207,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.1.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.3.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -216,7 +218,7 @@ bunx oh-my-opencode-slim marketplace enable cher/cher --user
 
 | 变量 | 作用 |
 |---|---|
-| `OCR_AGENT=cher\|uier` | 装哪个 agent，默认 `cher` |
+| `OCR_AGENT=cher\|uier` | 装哪个 agent，默认两个都装 |
 | `VERSION=1.2.0` | 指定版本，默认取该 agent 最新版 |
 | `MIRROR=jsdelivr\|github\|gitmirror\|ghfast` | 强制某个下载源 |
 | `NPM_REGISTRY=...` | 覆盖 npm 源，默认 `registry.npmmirror.com` |
@@ -359,7 +361,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.3.1.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.3.3.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -566,7 +568,7 @@ ui-reports/
 
 agent 只写 `report.json`，再随安装带的 `design/ztocc/report.mjs` 渲染成 html 和 md，所以每次格式都一样。agent 最后的回复只有四样：报告路径、各严重度条数、最该先处理的 3 条、需要你决定的问题。
 
-落盘前会脱敏：手机号中间四位打码，密码和 token 只写「已脱敏」；渲染后 `report.json` 本身也会写回脱敏后的内容（加 `--keep-raw` 可保留原文）。升级后要清理旧报告里的敏感信息，一条命令批量重渲染：`node <技能目录>/report.mjs --all <项目>/ui-reports`。同一个页面再查一次时，它会读上一轮的 `report.json`，在报告里写出「已修 / 新增 / 仍在」各几条。
+落盘前会脱敏：手机号中间四位打码，密码和 token 只写「已脱敏」；渲染后 `report.json` 本身也会写回脱敏后的内容（加 `--keep-raw` 可保留原文），原文备份在 `report.json.bak`——它含原文，确认无误后可以删掉。升级后要清理旧报告里的敏感信息，一条命令批量重渲染：`node <技能目录>/report.mjs --all <项目>/ui-reports`。同一个页面再查一次时，它会读上一轮的 `report.json`，在报告里写出「已修 / 新增 / 仍在」各几条。
 
 ---
 
@@ -634,7 +636,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.3.3`、`uier 1.5.6`。
+当前：`cher 1.3.3`、`uier 1.5.7`。
 
 ### 跑测试
 
@@ -690,7 +692,7 @@ pmskill/
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.5.6.json            # 当前
+│       └── 1.5.7.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/

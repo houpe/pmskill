@@ -156,6 +156,16 @@ function redact_deep(value) {
   return value;
 }
 
+// 账号只写「已提供」：正文任何字段里出现的原账号一律换掉（区分大小写、全部替换）
+function scrub_account(value, account) {
+  if (!account || account === "已提供") return value;
+  if (typeof value === "string") return value.split(account).join("已提供");
+  if (Array.isArray(value)) return value.map((item) => scrub_account(item, account));
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub_account(item, account)]));
+  return value;
+}
+
 function strings(value) {
   return Array.isArray(value) ? value.filter((item) => typeof item === "string").map(redact) : [];
 }
@@ -283,7 +293,10 @@ function normalize(data) {
   if (!agent) fail("agent 必须是生成报告的 agent 名（如 uier、cher），不能为空");
   // 缺版本不再拦渲染（真实报告常漏写），填 unknown，页脚显示「版本未知」
   const agentVersion = text(data.agentVersion).trim() || "unknown";
-  return {
+  const login = login_of(data.login);
+  // 先把账号原值留下来，等报告组装完再在所有文本字段里抹掉
+  const account = login && login.account !== "已提供" ? login.account : "";
+  const report = {
     kind: text(data.kind),
     title: redact(title),
     // 卡片顺序不能靠 agent 自觉，渲染前按 严重→高→中→低 稳定排一次
@@ -301,7 +314,7 @@ function normalize(data) {
     dataSource: redact(data.dataSource),
     environment: redact(data.environment),
     stackMismatch: mismatch_of(data.stackMismatch),
-    login: login_of(data.login),
+    login,
     checks: records(data.checks, ["command", "exit", "result"]),
     passed: strings(data.passed),
     specGaps: records(data.specGaps, ["where", "question", "missing", "who"]),
@@ -311,6 +324,7 @@ function normalize(data) {
     next: strings(data.next),
     compare: compare_of(data.compare),
   };
+  return { report: scrub_account(report, account), account };
 }
 
 function now_text() {
@@ -621,23 +635,20 @@ function write_json(file, data) {
 
 function render_one(input, out, keepRaw) {
   const raw = read_json(input);
-  const report = normalize(raw);
+  const { report, account } = normalize(raw);
   const html = render_html(report);
   self_check(html, report);
   const files = write_pair(out, html, render_md(report));
   if (!keepRaw) {
-    // 回写不可逆，第一次回写前留一份原文；已存在的 .bak 是最早的原文，不覆盖
+    // 回写不可逆：第一次回写前留一份原文，之后每次都保留最早那份
     const bak = `${input}.bak`;
-    if (!existsSync(bak)) copyFileSync(input, bak);
-    const data = redact_deep(raw);
-    // 与页面同一口径：json 里也不留账号，否则 compare 和研发又会读回原文
-    const account = report.login && report.login.account;
-    if (account && data.login) {
-      data.login.account = "已提供";
-      if (typeof data.login.note === "string") data.login.note = data.login.note.split(account).join("已提供");
+    if (existsSync(bak)) {
+      console.error(`已有原文备份：${bak}（不覆盖）`);
+    } else {
+      copyFileSync(input, bak);
+      console.error(`原文备份：${bak}`);
     }
-    write_json(input, data);
-    console.error(`原文备份：${bak}`);
+    write_json(input, scrub_account(redact_deep(raw), account));
   }
   return files;
 }

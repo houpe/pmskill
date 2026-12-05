@@ -18,6 +18,8 @@ import { join, extname, basename, relative, dirname, resolve, isAbsolute } from 
 const EXTS = new Set([".css", ".scss", ".less", ".sass", ".wxss", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
 // 压缩产物（*.min.css 等）混在源码目录里只贡献噪声
 const MINIFIED = /\.min\.(css|js|jsx|tsx|html?|vue)$/i;
+// 构建产物（带哈希的 CSS 如 index-CmsYh8RM.css）不是源码，扫进来只制造假阳性
+const HASHED_CSS = /-[A-Za-z0-9_-]{8,}\.css$/;
 // 只认文件名恰为 package.json 的 JSON：组件库依赖只写在这里，其它 .json 仍不扫
 const isPkgJson = (p) => basename(p) === "package.json";
 // 桌面端只许 Element Plus / el-table-v2，小程序只许 uni-ui（DESIGN.md §1）
@@ -214,9 +216,13 @@ const RULES = [
       const m = line.match(/letter-spacing\s*:\s*([^;}]+)/i);
       if (!m) return null;
       const v = m[1].trim().toLowerCase();
-      return /^(normal|0|0px|0rem|inherit|initial|unset)$/.test(v)
-        ? null
-        : `全站 0 处非 normal，中文靠字号与字重分层（DESIGN.md §8.10）；西文需微调请限定 :lang(en) 作用域`;
+      if (/^(normal|0|0px|0rem|inherit|initial|unset)$/.test(v)) return null;
+      // ≤0.5px 的西文微调不制造视觉负担，降为建议而非必须修
+      const px = v.match(/^(-?\d*\.?\d+)px$/);
+      if (px && Math.abs(parseFloat(px[1])) <= 0.5) {
+        return { level: "⚠️", message: `${m[1].trim()} 是 ≤0.5px 的微调，属改进；正文仍应 normal（DESIGN.md §8.10）` };
+      }
+      return `全站 0 处非 normal，中文靠字号与字重分层（DESIGN.md §8.10）；西文需微调请限定 :lang(en) 作用域`;
     },
   },
   {
@@ -253,7 +259,7 @@ async function collect(target, acc = []) {
   const s = await lstat(target);
   if (s.isSymbolicLink()) abort(`${target} 是符号链接，不跟随到目标`);
   if (s.isFile()) {
-    if ((EXTS.has(extname(target)) && !MINIFIED.test(basename(target)) && !THIRD_PARTY.test(basename(target))) || isPkgJson(target)) acc.push(target);
+    if ((EXTS.has(extname(target)) && !MINIFIED.test(basename(target)) && !THIRD_PARTY.test(basename(target)) && !HASHED_CSS.test(basename(target))) || isPkgJson(target)) acc.push(target);
     return acc;
   }
   if (!s.isDirectory()) return acc; // FIFO / socket 之类，不读
@@ -261,8 +267,10 @@ async function collect(target, acc = []) {
     if (entry.isSymbolicLink()) continue; // 不跟 symlink：不读扫描范围之外的数据
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
+      // public/static/ 是前端打包输出目录，整目录不是源码
+      if (entry.name === "static" && basename(target) === "public") continue;
       await collect(join(target, entry.name), acc);
-    } else if (entry.isFile() && EXTS.has(extname(entry.name)) && !MINIFIED.test(entry.name) && !THIRD_PARTY.test(entry.name)) {
+    } else if (entry.isFile() && EXTS.has(extname(entry.name)) && !MINIFIED.test(entry.name) && !THIRD_PARTY.test(entry.name) && !HASHED_CSS.test(entry.name)) {
       // isFile() 挡掉命名管道等非普通文件，否则 readFile 会一直等
       acc.push(join(target, entry.name));
     }
@@ -537,13 +545,15 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
     for (const rule of RULES) {
       const msg = rule.test(norm, ctx.sel, line, ctx);
       if (msg) {
+        // 规则默认整条同级；返回 {level,message} 时按行降级（如 ≤0.5px 字距降为建议）
+        const { level, message } = typeof msg === "string" ? { level: rule.level, message: msg } : msg;
         findings.push({
           file: outPath(file),
           line: i + 1,
           rule: rule.id,
-          level: rule.level,
+          level,
           title: rule.title,
-          message: msg,
+          message,
           snippet: line.trim().slice(0, 140),
         });
       }

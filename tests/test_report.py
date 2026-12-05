@@ -497,6 +497,35 @@ class ReportTests(unittest.TestCase):
         self.assertIn('19600005555', bak.read_text(encoding='utf-8'))
         self.assertNotIn('19600005555', (self.dir / 'report.json').read_text(encoding='utf-8'))
 
+    def test_account_is_scrubbed_from_all_text_fields(self):
+        # 账号不属于报告内容：正文（passed 等）里重复写的也要抹掉，json 里同样不留
+        data = dict(FULL, login={'ok': True, 'method': 'project-demo', 'account': 'test_demo_1',
+                                 'note': '用测试账号 test_demo_1 登录'},
+                    passed=['用 test_demo_1 登录成功'], next=['别再用 test_demo_1 注册'],
+                    environment='beta test_demo_1')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('test_demo_1', body)
+        self.assertIn('用 已提供 登录成功', html)
+        self.assertIn('别再用 已提供 注册', md)
+        saved = json.loads((self.dir / 'report.json').read_text(encoding='utf-8'))
+        body = json.dumps(saved, ensure_ascii=False)
+        self.assertNotIn('test_demo_1', body)
+        self.assertEqual(saved['passed'][0], '用 已提供 登录成功')
+        self.assertEqual(saved['login']['account'], '已提供')
+
+    def test_second_run_says_backup_already_exists(self):
+        data = dict(FULL, environment='beta')
+        first = self.render(data)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn('原文备份', first.stderr)
+        second = self.render(data)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn('已有原文备份', second.stderr)
+        self.assertIn('不覆盖', second.stderr)
+
     def test_login_note_hides_account(self):
         # 契约要求账号只写「已提供」；note 只有登录失败时才在页面上显示，两路都验
         login = {'ok': True, 'method': 'project-demo', 'account': 'test_demo_1',
