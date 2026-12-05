@@ -38,8 +38,10 @@ const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap",
 /* ── 判据表 ─────────────────────────────────────────────────────── */
 
 // 页面底色只由页面级容器决定；组件自己的灰底（禁用态色块等）不算页面底色（DESIGN.md D5）
-// :root 单列：\b 在 ':' 前不成边界，放进分组里永远匹配不到
-const PAGE_SEL = /\b(body|html|#app|\.app-container|\.main-container|\.main-wrapper|\.page-container|\.layout-container|#console-body|\.console-body)\b|:root/;
+// 按段精确匹配：\b 在 # . 前不成立，单词边界写法永远匹配不到 #app / .app-container
+const PAGE_SEG = /^(?:html|body)(?:\.[\w-]+)*$|^#app$|^\.(?:app-container|main-container|main-wrapper|page-container|layout-container)$|^#console-body$|^\.console-body$|^:root$/;
+// 暗色主题不在规范范围，块内底色与底色变量都不判
+const DARK_CTX = /\.dark\b|\[data-theme|prefers-color-scheme\s*:\s*dark/i;
 
 // 青色只有两个（DESIGN.md §2.1 D4）；下列是明确的色阶与既存值，#004B64 由 wrong-dark-cyan 专管，避免同一行报两条
 const BRAND_LITERALS = new Set([
@@ -74,8 +76,12 @@ const RULES = [
     title: "品牌青存在多个字面量",
     test: (line, sel) => {
       const hexes = line.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi);
-      const bad = hexes && hexes.find((hex) => isStrayCyan(hex, line + " " + sel));
-      return bad ? `发现 ${bad}，青色只有两个：淡青 #00BEBE、深青 #00263C（以后台为准）；主色应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外` : null;
+      const hit = hexes && hexes.find((hex) => isStrayCyan(hex, line + " " + sel));
+      if (!hit) return null;
+      // 深色命中多是文字墨色，建议改成亮青会把正文改坏（评委实测 40 条里 12 条）
+      return hexToHsl(hexKey(hit)).l < 0.3
+        ? `发现 ${hit}，深青应收敛为 #00263C（以后台为准）；这也是文字墨色常用值，确认它不是正文色`
+        : `发现 ${hit}，青色只有两个：淡青 #00BEBE、深青 #00263C（以后台为准）；主色应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外`;
     },
   },
   {
@@ -171,11 +177,21 @@ const RULES = [
     level: "⚠️",
     title: "页面底色使用了非标值",
     test: (line, sel) => {
-      if (!PAGE_SEL.test(sel)) return null; // 行内样式没有选择器上下文，同样不判
-      const m = line.match(/background(?:-color)?\s*:\s*([^;}]+)/i);
-      if (!m) return null;
-      const bad = (m[1].match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).find((hex) => !BG_LITERALS.has(hexKey(hex)));
-      return bad ? `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）` : null;
+      if (!isPageSel(sel)) return null; // 行内样式没有选择器上下文，同样不判
+      const bg = line.match(/background(?:-color)?\s*:\s*([^;}]+)/i);
+      const v = line.match(/(--[\w-]*(?:bg|background|canvas))\s*:\s*([^;}]+)/i);
+      const cands = [
+        bg && { value: bg[1] },
+        v && { value: v[2], name: v[1] },
+      ].filter(Boolean);
+      for (const c of cands) {
+        const bad = (c.value.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).find((hex) => !BG_LITERALS.has(hexKey(hex)));
+        if (!bad) continue;
+        return c.name
+          ? `自定义属性 ${c.name} 用了 ${bad}，不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`
+          : `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;
+      }
+      return null;
     },
   },
   {
@@ -461,6 +477,12 @@ function isStrayCyan(hex, context) {
   }
   const { h, s, l } = hexToHsl(key);
   return h >= 160 && h <= 200 && s >= 0.25 && l >= 0.12 && l <= 0.95;
+}
+
+/** 页面级选择器：按 , > + ~ 与空格切段后逐段精确匹配（暗色块内一律不算）。 */
+function isPageSel(sel) {
+  if (DARK_CTX.test(sel)) return false;
+  return sel.split(/[,>+~\s]+/).some((seg) => PAGE_SEG.test(seg));
 }
 
 /** 剥掉注释后：空行与本体系 token 定义行不参与判定，避免自伤 */

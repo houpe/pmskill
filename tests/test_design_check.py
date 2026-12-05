@@ -94,6 +94,19 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('brand-literal', 1)], proc.stdout)
 
+    def test_brand_literal_dark_cyan_advises_deep_cyan(self):
+        # 深色命中（L<0.3）多用于文字墨色，不能建议改成亮青
+        self.write('ink.css', '--drp-text-ink: #1e3431;\n--drp-primary: #159a91;\n.a { background: #0f5e57; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('brand-literal', 1), ('brand-literal', 2), ('brand-literal', 3)])
+        dark, light, mid = [f['message'] for f in data['findings']]
+        self.assertIn('#1e3431', dark)
+        self.assertIn('#00263C', dark)
+        self.assertIn('文字墨色', dark)
+        self.assertIn('#00BEBE', light)
+        self.assertNotIn('文字墨色', light)
+        self.assertIn('#00263C', mid)
+
     def test_foreign_ui_lib_in_package_json(self):
         self.write('package.json', '{\n  "dependencies": {\n    "ant-design-vue": "^4.0.0",\n    "element-plus": "^2.7.0"\n  }\n}\n')
         proc, data = report(str(self.dir / 'package.json'))
@@ -271,6 +284,25 @@ class CheckTests(unittest.TestCase):
         self.write('bg5.css', 'body{background:#f2f7f4}\nbody{background:#F3F9FE}\n.tag-disabled{background:#F0F2F5}\n')
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, [f['line'] for f in data['findings']]), (0, [1]), proc.stdout)
+
+    def test_bg_drift_dark_block_and_component_body_class_are_not_page(self):
+        # 暗色主题块不在规范范围；选择器里含 body 字样的组件类不是页面级
+        self.write('bg6.css', 'html.dark { background: #141414; }\n.some-body-panel { background: #F0F2F5; }\n[data-theme="dark"] body { background: #141414; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_bg_drift_app_and_containers_are_page_level(self):
+        # # . 前没有 \b，旧的单词边界写法匹配不到 #app / .app-container
+        self.write('bg7.css', '#app { background: #f2f7f4; }\n.app-container { background: #F3F9FE; }\n.page-container { background: #f2f7f4; }\n.layout-container { background: #f2f7f4; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('bg-drift', 1), ('bg-drift', 3), ('bg-drift', 4)], proc.stdout)
+
+    def test_bg_drift_custom_property_named_canvas(self):
+        # 页面画布常用自定义属性定义，值非白名单同样算底色漂移
+        self.write('bg8.css', ':root { --drp-canvas: #f2f7f4; }\n:root { --ztocc-bg: #F3F9FE; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('bg-drift', 1)], proc.stdout)
+        self.assertIn('--drp-canvas', data['findings'][0]['message'])
 
     def test_card_shadow_across_lines(self):
         # .el-card 与 box-shadow 不在同一行是最常见写法

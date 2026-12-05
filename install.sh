@@ -14,6 +14,7 @@
 #   NPM_REGISTRY=...                  覆盖 npm 源（默认 npmmirror）
 #   CLI="npx oh-my-opencode-slim"     换用指定 CLI
 #   SKILLS_HOME=...                   skill 安装位置
+#   PMSKILL_WARM_ENGINE=1             装机时预热 impeccable 引擎（默认不预热，首次用到才下载）
 set -euo pipefail
 
 OCR_AGENT="${OCR_AGENT:-cher uier}"
@@ -24,7 +25,7 @@ BRANCH="${BRANCH:-main}"
 agent_id() {
   case "$1" in
     cher) ID="cher/cher"; LATEST="1.3.2" ;;
-    uier) ID="cher/uier"; LATEST="1.5.1" ;;
+    uier) ID="cher/uier"; LATEST="1.5.2" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -85,7 +86,7 @@ install_skill() {
   local name="$1" repo="$2" tag="$3" dir="$4" tmp src m url
   tmp="$(mktemp -d)"
   src=""
-  for m in github ghfast; do
+  for m in ghfast github; do
     case "$m" in
       github) url="https://codeload.github.com/$repo/tar.gz/refs/tags/$tag" ;;
       ghfast) url="https://ghfast.top/https://github.com/$repo/archive/$tag.tar.gz" ;;
@@ -118,17 +119,42 @@ with_timeout() {
   perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
 }
 
+reap_engine() {
+  # 超时后只清本次预热新起的进程，别碰用户自己开的
+  local launcher="$1" before="$2" pid
+  if command -v pgrep >/dev/null 2>&1; then
+    for pid in $(pgrep -f "$launcher"); do
+      case " $before " in
+        *" $pid "*) ;;
+        *) kill "$pid" 2>/dev/null || true ;;
+      esac
+    done
+  else
+    pkill -f "$launcher" 2>/dev/null || true
+  fi
+}
+
 warm_engine() {
   local launcher="$SKILLS_HOME/impeccable/scripts/impeccable"
   local base="https://ghfast.top/https://github.com/pbakaus/impeccable/releases/download"
-  echo "→ 下载 impeccable 引擎（首次运行才需要）"
-  if with_timeout 240 "$launcher" --version >/dev/null 2>&1; then
-    echo "   ✓ 引擎就绪"
-  elif with_timeout 240 env IMPECCABLE_DOWNLOAD_BASE="$base" "$launcher" --version >/dev/null 2>&1; then
-    echo "   ✓ 引擎就绪（经镜像）"
-  else
-    echo "   ! 引擎没下下来：设计检测器暂时用不了，参考文档照常。不影响 uier 使用。" >&2
+  local before
+  if [ "${PMSKILL_WARM_ENGINE:-0}" != "1" ]; then
+    echo "   ! impeccable 引擎没预热：首次用到设计检测器时才会下载（几分钟），不影响其它功能。" >&2
+    return 0
   fi
+  echo "→ 预热 impeccable 引擎"
+  before="$(pgrep -f "$launcher" 2>/dev/null | tr '\n' ' ')"
+  if with_timeout 240 env IMPECCABLE_DOWNLOAD_BASE="$base" "$launcher" --version >/dev/null 2>&1; then
+    echo "   ✓ 引擎就绪（经镜像）"
+    return 0
+  fi
+  reap_engine "$launcher" "$before"
+  if with_timeout 240 "$launcher" --version >/dev/null 2>&1; then
+    echo "   ✓ 引擎就绪（直连）"
+    return 0
+  fi
+  reap_engine "$launcher" "$before"
+  echo "   ! 引擎没下下来：设计检测器暂时用不了，参考文档照常。不影响 uier 使用。" >&2
 }
 
 ensure_skills() {
@@ -141,10 +167,8 @@ ensure_skills() {
     else
       echo "   装 ${name}"
       install_skill "$name" "$repo" "$tag" "$dir" || return 1
-      [ "$name" = "impeccable" ] && WARM_ENGINE=1
     fi
   done
-  WARM_ENGINE="${WARM_ENGINE:-0}"
 }
 
 # ---- uier 内联的 ztocc-design 设计体系 ------------------------------------
@@ -382,8 +406,8 @@ PRESET_READY=0
 
 enable_failed() {
   echo "✗ 包已安装，但启用失败；没有动其他项目的配置。" >&2
-  echo "  marketplace 启用前要求用户配置里已有 preset（oh-my-opencode-slim 的前置条件）。" >&2
-  echo "  先建好 preset 再重跑本脚本（脚本不替你选 preset）：$CLI install" >&2
+  echo "  自动建 preset 之后 enable 仍然失败，通常是账号权限或网络问题。" >&2
+  echo "  把上面的输出发给我们；或者先跑 \`$CLI install\`，再重跑本脚本。" >&2
 }
 
 TMP="$(mktemp -d)"
@@ -418,7 +442,6 @@ install_agent() {
   validate_bundle "$bundle" "$id" "$version" || return 1
 
   if [ "$agent" = "uier" ]; then
-    WARM_ENGINE=0
     DESIGN_BLOCK="$(mktemp)"
     if extract_design_block "$DESIGN_BLOCK" "$bundle" "$version"; then
       :
@@ -520,7 +543,7 @@ install_agent() {
     if [ "$DESIGN_SKILL_READY" = "1" ]; then install_design_assets; fi
   fi
 
-  if [ "$agent" = "uier" ] && [ "${WARM_ENGINE:-0}" = "1" ]; then
+  if [ "$agent" = "uier" ]; then
     warm_engine
   fi
 }
@@ -564,7 +587,16 @@ fi
 if command -v ego-browser >/dev/null 2>&1; then
   EGO_NOTE="ego-browser：已装，uier 可以做真实页面检查。"
 else
-  EGO_NOTE="! 没装 ego-browser：uier 只能做静态检查，真实页面会标未验证。装好后重跑本脚本即可。"
+  EGO_NOTE="! 没装 ego-browser：需要先装 ego lite（Eaglet 浏览器，自带 ego-browser 命令行）；装好后 \`command -v ego-browser\` 有输出即可。没装时 uier 只能做静态检查，真实页面会标未验证。"
+fi
+
+EXAMPLES=""
+if printf '%s' "$INSTALLED" | grep -qw uier; then
+  EXAMPLES="  用 uier 改订单列表页的筛选区，补上分页"
+fi
+if printf '%s' "$INSTALLED" | grep -qw cher; then
+  EXAMPLES="${EXAMPLES:+$EXAMPLES
+}  用 cher 审这次改动"
 fi
 
 cat <<EOF
@@ -572,8 +604,7 @@ cat <<EOF
 装好了。重启 opencode 后，agent 列表里会多出：${NAMES}
 
 试一次：
-  用 uier 改订单列表页的筛选区，补上分页
-  用 cher 审这次改动
+${EXAMPLES}
 ${MODEL_NOTE}
 ${EGO_NOTE}
 

@@ -56,6 +56,29 @@ FULL = {
 }
 
 
+FILTER_RUNNER = r"""
+const fs = require("fs");
+const html = fs.readFileSync(process.argv[2], "utf8");
+const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const cards = [...html.matchAll(/<article class="finding"[^>]*data-sev="([^"]*)"[^>]*data-type="([^"]*)"/g)]
+  .map((m) => ({ sev: m[1], type: m[2], hidden: false, getAttribute(n) { return n === "data-sev" ? this.sev : n === "data-type" ? this.type : null; } }));
+const buttons = [...html.matchAll(/<button data-group="([^"]*)" data-value="([^"]*)"[^>]*>/g)]
+  .map((m) => ({ group: m[1], value: m[2], className: "", getAttribute(n) { return n === "data-group" ? this.group : n === "data-value" ? this.value : null; }, addEventListener(_, fn) { this.fire = fn; } }));
+const empty = { hidden: true, getAttribute() { return null; } };
+new Function("document", script)({
+  querySelectorAll(sel) { return sel === ".finding" ? cards : buttons; },
+  getElementById(id) { return id === "filt-empty" ? empty : null; },
+});
+const click = (group, value) => { const b = buttons.find((x) => x.group === group && x.value === value); b.fire.call(b); };
+click("sev", "高");
+const out = { hiddenWhenEmpty: cards.every((c) => c.hidden), hintWhenEmpty: empty.hidden === false };
+click("sev", "全部");
+out.hintAfterReset = empty.hidden === true;
+out.visibleAfterReset = cards.every((c) => !c.hidden);
+console.log(JSON.stringify(out));
+"""
+
+
 def run(*args):
     return subprocess.run(['node', str(REPORT), *args], capture_output=True, text=True, timeout=30)
 
@@ -288,6 +311,56 @@ class ReportTests(unittest.TestCase):
         for body in (html, md):
             self.assertNotIn('13812345678', body)
             self.assertIn('138****5678', body)
+
+    def test_filter_with_no_match_shows_hint(self):
+        # FULL 里没有「高」，点「高」会 0 条可见；此时必须有说明，切回全部后消失
+        proc = self.render(FULL)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html = self.text()
+        self.assertIn('没有匹配的问题，换个筛选条件试试', html)
+        self.assertRegex(html, r'id="filt-empty"[^>]*hidden')
+        runner = self.dir / 'filter.cjs'
+        runner.write_text(FILTER_RUNNER, encoding='utf-8')
+        proc = subprocess.run(['node', str(runner), str(self.dir / 'report.html')], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        result = json.loads(proc.stdout)
+        self.assertTrue(result['hiddenWhenEmpty'], result)
+        self.assertTrue(result['hintWhenEmpty'], result)
+        self.assertTrue(result['hintAfterReset'], result)
+        self.assertTrue(result['visibleAfterReset'], result)
+
+    def test_no_findings_has_no_filter_hint(self):
+        proc = self.render(dict(FULL, findings=[]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn('id="filt-empty"', self.text())
+
+    def test_long_digit_runs_keep_ends(self):
+        # 订单号/流水号：保留前 4 后 4，中间抹掉
+        data = dict(FULL, environment='订单 202612051234 与流水 2026120512345678')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('202612051234', body)
+            self.assertIn('2026****1234', body)
+            self.assertIn('2026********5678', body)
+
+    def test_id_card_is_redacted(self):
+        data = dict(FULL, environment='下单人 11010119900101123X')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('11010119900101123X', body)
+            self.assertIn('1101**********123X', body)
+
+    def test_short_numbers_and_dates_survive(self):
+        data = dict(FULL, environment='2026-12-05 上线，视口 1440x900，HTTP 400，转化 0.5')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html = self.text()
+        for keep in ('2026-12-05', '1440x900', 'HTTP 400', '0.5'):
+            self.assertIn(keep, html)
 
     def test_findings_sorted_by_severity(self):
         data = dict(FULL, findings=[

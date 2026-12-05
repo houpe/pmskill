@@ -20,6 +20,8 @@ const BEARER_RE = /Bearer\s+("[^"]*"|'[^']*'|[^\s"']+)/gi;
 const SECRET_RE = /(密码|password|passwd|pwd|token|secret|口令)(["']?\s*[:：=]\s*)("[^"]*"|'[^']*'|\S+)/gi;
 // 裸 JWT 没有 token: 前缀，口令正则抓不到，只能按 eyJ 形状抹
 const JWT_RE = /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
+// 12 位以上纯数字（流水号）与 18 位身份证（末位可为 X）保留前 4 后 4；\b 挡住日期、1440x900 这类带分隔符的短数字
+const LONGNUM_RE = /\b(?:\d{12,}|\d{17}[\dXx])\b/g;
 
 // 截图只认自己那一层的 shots/：挡掉 ../ 与 file:/// 一类越界路径
 const SHOT_RE = /^shots\/[A-Za-z0-9_.@-]+\.(png|jpe?g|webp)$/i;
@@ -87,12 +89,16 @@ const SCRIPT = `
   var state = { sev: "全部", type: "全部" };
   function apply() {
     var cards = document.querySelectorAll(".finding");
+    var shown = 0;
     for (var i = 0; i < cards.length; i++) {
       var el = cards[i];
       var hit = (state.sev === "全部" || el.getAttribute("data-sev") === state.sev)
         && (state.type === "全部" || el.getAttribute("data-type") === state.type);
       el.hidden = !hit;
+      if (hit) shown += 1;
     }
+    var none = document.getElementById("filt-empty");
+    if (none) none.hidden = shown > 0;
     var btns = document.querySelectorAll(".filters button");
     for (var j = 0; j < btns.length; j++) {
       btns[j].className = state[btns[j].getAttribute("data-group")] === btns[j].getAttribute("data-value") ? "on" : "";
@@ -127,12 +133,13 @@ function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
-// 先换 Bearer 再换口令，否则 token: Bearer xxx 只会脱掉半个值；JWT 排在手机号前，避免被当成号码拆开
+// 先换 Bearer 再换口令，否则 token: Bearer xxx 只会脱掉半个值；JWT、长数字排在手机号前，避免被当成号码拆开
 function redact(value) {
   return text(value)
     .replace(BEARER_RE, "Bearer 已脱敏")
     .replace(SECRET_RE, "$1$2已脱敏")
     .replace(JWT_RE, "已脱敏")
+    .replace(LONGNUM_RE, (m) => `${m.slice(0, 4)}${"*".repeat(m.length - 8)}${m.slice(-4)}`)
     .replace(PHONE_RE, "$1****$2");
 }
 
@@ -392,7 +399,8 @@ function render_html(r) {
   if (r.stackMismatch) main.push(alert_html(r.stackMismatch));
   main.push(counts_html(r));
   if (r.compare) main.push(compare_html(r.compare));
-  const findings = r.findings.length ? r.findings.map(finding_html).join("") : '<p class="empty">没有发现问题。</p>';
+  const none = '<p class="empty" id="filt-empty" hidden>没有匹配的问题，换个筛选条件试试</p>';
+  const findings = r.findings.length ? r.findings.map(finding_html).join("") + none : '<p class="empty">没有发现问题。</p>';
   main.push(`<section class="bare"><h2>问题</h2>${filters_html(r)}${findings}</section>`);
   if (r.changes.length) main.push(section_html("改动", table_html(["文件", "改了什么"], r.changes.map((c) => [c.file || "—", c.what || "—"]))));
   if (r.passed.length) main.push(section_html("通过", list_html(r.passed)));

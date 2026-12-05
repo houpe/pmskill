@@ -123,6 +123,14 @@ class InstallTest(unittest.TestCase):
         mutate(data["manifest"])
         self.bundle(agent, version).write_text(json.dumps(data, ensure_ascii=False))
 
+    def fake_engine(self, body="exit 0"):
+        launcher = self.skills / "impeccable/scripts/impeccable"
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        log = self.tmp / "engine.log"
+        launcher.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n{body}\n')
+        launcher.chmod(0o755)
+        return log
+
     def preinstall_skills(self, skills_home=None):
         root = Path(skills_home) if skills_home else self.skills
         for name in ("ui-ux-pro-max", "impeccable"):
@@ -431,9 +439,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.1"})
+        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.2"})
         self.assertEqual(self.installed_version("cher"), "1.3.2")
-        self.assertEqual(self.installed_version("uier"), "1.5.1")
+        self.assertEqual(self.installed_version("uier"), "1.5.2")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -658,7 +666,8 @@ exec {CLI} "$@"
         result = self.install(CLI=shim)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("装好了", result.stdout)
-        self.assertIn("先建好 preset", result.stderr)
+        self.assertIn("enable 仍然失败", result.stderr)
+        self.assertNotIn("先建好 preset", result.stderr)
         self.assertEqual(self.installed_version(), LATEST["cher"])
 
     def shim(self, command, body):
@@ -733,6 +742,27 @@ exec {CLI} "$@"
         result = self.install(PATH=self.isolated_path(with_npx=False))
         self.assert_success(result)
         self.assertIn("没装 ego-browser", result.stdout)
+        self.assertIn("ego lite", result.stdout)
+
+    # ---- 收尾例子按已装 agent 出 ----------------------------------------
+    def test_examples_for_cher_only_do_not_mention_uier(self):
+        result = self.install()
+        self.assert_success(result)
+        self.assertIn("用 cher 审这次改动", result.stdout)
+        self.assertNotIn("用 uier", result.stdout)
+
+    def test_examples_for_uier_mention_uier(self):
+        self.preinstall_skills()
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertIn("用 uier 改", result.stdout)
+
+    def test_examples_for_default_install_include_both(self):
+        self.preinstall_skills()
+        result = self.install(agent="cher uier")
+        self.assert_success(result)
+        self.assertIn("用 uier 改", result.stdout)
+        self.assertIn("用 cher 审这次改动", result.stdout)
 
     def test_notes_installed_ego_browser(self):
         fake = self.bin / "ego-browser"
@@ -744,6 +774,30 @@ exec {CLI} "$@"
         self.assertNotIn("没装 ego-browser", result.stdout)
 
     # ---- uier 提示 -----------------------------------------------------
+    # ---- impeccable 引擎不默认预热 ---------------------------------------
+    def test_engine_not_warmed_by_default(self):
+        self.preinstall_skills()
+        log = self.fake_engine()
+        result = self.install(agent="uier")
+        self.assert_success(result)
+        self.assertIn("引擎没预热", result.stdout + result.stderr)
+        self.assertFalse(log.exists(), "默认安装不该调用 impeccable launcher")
+
+    def test_engine_warmed_when_requested(self):
+        self.preinstall_skills()
+        log = self.fake_engine()
+        result = self.install(agent="uier", PMSKILL_WARM_ENGINE="1")
+        self.assert_success(result)
+        self.assertEqual(log.read_text().split(), ["--version"])
+        self.assertIn("引擎就绪", result.stdout)
+
+    def test_engine_failure_is_optional(self):
+        self.preinstall_skills()
+        self.fake_engine(body="exit 1")
+        result = self.install(agent="uier", PMSKILL_WARM_ENGINE="1")
+        self.assert_success(result)
+        self.assertIn("引擎没下下来", result.stderr)
+
     def test_uier_session_bundle_mentions_inheritance(self):
         self.preinstall_skills()
         result = self.install(agent="uier")
