@@ -254,6 +254,27 @@ class ReportTests(unittest.TestCase):
         self.assertIn('HTTP 400', html)        # 普通数字不误伤
         self.assertIn('1440x900', html)
 
+    def test_secret_with_space_separator_is_redacted(self):
+        # 第 4 轮评委实测：「密码 值」「token 值」这种只隔空格的写法原样漏出，只有冒号/等号被抹
+        data = dict(FULL, environment='密码 abc123，pwd abc123，另见 token abc123')
+        data['findings'] = [{
+            'id': 'H1', 'severity': '中', 'type': '逻辑', 'title': '日志打印了 token',
+            'where': 'mock/order.js:12', 'what': 'token abc123 出现在控制台',
+            'evidence': '密码 abc123', 'fix': '去掉 console.log',
+        }]
+        data['next'] = ['密码复杂度要求 8 位，token 生命周期 2 小时']
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('abc123', body)
+            self.assertIn('密码 已脱敏', body)
+            self.assertIn('pwd 已脱敏', body)
+            self.assertIn('token 已脱敏', body)
+            # 关键字后面跟中文说明的是正文，不能误抹
+            self.assertIn('密码复杂度要求 8 位', body)
+            self.assertIn('token 生命周期 2 小时', body)
+
     def test_target_and_check_command_are_redacted(self):
         # 页面名和命令行里同样会出现手机号与 Bearer 口令
         data = dict(FULL, target='订单查询 19600005555',

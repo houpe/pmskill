@@ -439,9 +439,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.2"})
+        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.3"})
         self.assertEqual(self.installed_version("cher"), "1.3.2")
-        self.assertEqual(self.installed_version("uier"), "1.5.2")
+        self.assertEqual(self.installed_version("uier"), "1.5.3")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -696,6 +696,13 @@ exec {CLI} "$@"
             target = shutil.which(name)
             if target and not (self.bin / name).exists():
                 (self.bin / name).symlink_to(target)
+        if not (self.bin / "opencode").exists():
+            target = shutil.which("opencode")
+            if target:
+                (self.bin / "opencode").symlink_to(target)
+            else:
+                (self.bin / "opencode").write_text("#!/bin/sh\necho 2.0.0\n")
+                (self.bin / "opencode").chmod(0o755)
         if with_npx and not (self.bin / "npx").exists():
             (self.bin / "npx").write_text(
                 f'#!/bin/sh\necho "$@" >> "{self.tmp}/npx.log"\nshift 1\nexec {CLI} "$@"\n'
@@ -748,18 +755,56 @@ exec {CLI} "$@"
         self.assertIn("opencode --version", result.stdout)
         self.assertNotIn("装好了", result.stdout)
 
-    def test_missing_opencode_warns_but_installs(self):
-        # 脚本只依赖 CLI：缺 opencode 只警告，安装照常走完
-        result = self.install(CLI="", PATH=self.isolated_path())
-        self.assert_success(result)
-        self.assertIn("没装 OpenCode", result.stdout)
+    def test_missing_opencode_exits_2(self):
+        # 缺 opencode 装完也用不了：直接停，不再警告后继续
+        path = Path(self.isolated_path())
+        (path / "opencode").unlink()
+        result = self.install(CLI="", PATH=str(path))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("先装 OpenCode V2（opencode --version 没有输出），装好后重跑本脚本。",
+                      result.stdout + result.stderr)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertIsNone(self.installed_version())
+
+    # ---- skills 下载源 ---------------------------------------------------
+    def test_skill_packages_prefer_site_url(self):
+        text = INSTALL_SH.read_text()
+        self.assertIn("https://pmskill.ztocc.work/skills/ui-ux-pro-max-${UIUX_TAG}.tar.gz", text)
+        self.assertIn("https://pmskill.ztocc.work/skills/impeccable-${IMPECCABLE_TAG}.tar.gz", text)
+        self.assertIn("for m in site ghfast gitmirror github", text)
+        self.assertLess(text.index("pmskill.ztocc.work/skills/ui-ux"),
+                        text.index("for m in site ghfast gitmirror github"))
+        self.assertIn("--max-time 240", text)
+
+    # ---- preset 自动创建超时 --------------------------------------------
+    def test_preset_install_timeout_fails_with_hint(self):
+        path = self.bin / "slow-cli"
+        path.write_text(f'''#!/bin/sh
+if [ "$1" = "install" ]; then sleep 5; exit 0; fi
+if [ "$1" = "marketplace" ] && [ "$2" = "enable" ]; then
+  echo "Select an active preset before enabling marketplace packages" >&2
+  exit 1
+fi
+exec {CLI} "$@"
+''')
+        path.chmod(0o755)
+        result = self.install(CLI=str(path), PMSKILL_PRESET_TIMEOUT="1")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+        self.assertIn("自动建 preset 超时（1 秒）", result.stdout + result.stderr)
 
     # ---- ego-browser 提示 -------------------------------------------------
     def test_notes_missing_ego_browser(self):
-        result = self.install(PATH=self.isolated_path(with_npx=False))
+        self.preinstall_skills()
+        result = self.install(agent="uier", PATH=self.isolated_path(with_npx=False))
         self.assert_success(result)
         self.assertIn("没装 ego-browser", result.stdout)
         self.assertIn("ego lite", result.stdout)
+
+    def test_cher_only_has_no_ego_browser_note(self):
+        result = self.install()
+        self.assert_success(result)
+        self.assertNotIn("ego-browser", result.stdout)
 
     # ---- 收尾例子按已装 agent 出 ----------------------------------------
     def test_examples_for_cher_only_do_not_mention_uier(self):
@@ -785,7 +830,8 @@ exec {CLI} "$@"
         fake = self.bin / "ego-browser"
         fake.write_text("#!/bin/sh\nexit 0\n")
         fake.chmod(0o755)
-        result = self.install(PATH=self.isolated_path(with_npx=False))
+        self.preinstall_skills()
+        result = self.install(agent="uier", PATH=self.isolated_path(with_npx=False))
         self.assert_success(result)
         self.assertIn("ego-browser：已装", result.stdout)
         self.assertNotIn("没装 ego-browser", result.stdout)

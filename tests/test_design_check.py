@@ -178,6 +178,17 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('odd-spacing', '⚠️')])
 
+    def test_odd_spacing_skips_custom_property_declarations(self):
+        # 组件变量 --track-padding 不是布局间距
+        self.write('sp.css', '.x { --pure-segmented-track-padding: 2px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_odd_spacing_still_reports_real_padding(self):
+        self.write('sp2.css', '.x { padding: 13px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([f['rule'] for f in data['findings']], ['odd-spacing'], proc.stdout)
+
     def test_wxss_is_scanned_and_rpx_converted(self):
         # 1rpx = 0.5px：13rpx = 6.5px 非 4 倍数；24rpx = 12px 字号合格
         self.write('mp/index.wxss', '.card {\n  padding: 13rpx;\n  font-size: 24rpx;\n}\n')
@@ -303,6 +314,21 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('bg-drift', 1)], proc.stdout)
         self.assertIn('--drp-canvas', data['findings'][0]['message'])
+
+    def test_bg_drift_table_var_advises_table_gray(self):
+        # 表头/行底色变量不是页面底色，应给表头灰收敛建议
+        self.write('bg9.css', ':root { --drp-table-header-bg: #e7f1ec }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('bg-drift', 1)], proc.stdout)
+        msg = data['findings'][0]['message']
+        self.assertIn('#FAFAFA', msg)
+        self.assertNotIn('业务页', msg)
+
+    def test_bg_drift_canvas_var_still_page_background(self):
+        self.write('bg10.css', ':root { --drp-canvas: #f2f7f4 }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([f['rule'] for f in data['findings']], ['bg-drift'], proc.stdout)
+        self.assertIn('业务页', data['findings'][0]['message'])
 
     def test_card_shadow_across_lines(self):
         # .el-card 与 box-shadow 不在同一行是最常见写法

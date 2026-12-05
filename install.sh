@@ -14,6 +14,7 @@
 #   NPM_REGISTRY=...                  覆盖 npm 源（默认 npmmirror）
 #   CLI="npx oh-my-opencode-slim"     换用指定 CLI
 #   SKILLS_HOME=...                   skill 安装位置
+#   PMSKILL_PRESET_TIMEOUT=180        自动建 preset 的超时秒数
 #   PMSKILL_WARM_ENGINE=1             装机时预热 impeccable 引擎（默认不预热，首次用到才下载）
 set -euo pipefail
 
@@ -25,7 +26,7 @@ BRANCH="${BRANCH:-main}"
 agent_id() {
   case "$1" in
     cher) ID="cher/cher"; LATEST="1.3.2" ;;
-    uier) ID="cher/uier"; LATEST="1.5.2" ;;
+    uier) ID="cher/uier"; LATEST="1.5.3" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -72,9 +73,11 @@ fetch_bundle() {
 UIUX_REPO="nextlevelbuilder/ui-ux-pro-max-skill"
 UIUX_TAG="v2.15.0"
 UIUX_DIR=".claude/skills/ui-ux-pro-max"
+UIUX_TARBALL="https://pmskill.ztocc.work/skills/ui-ux-pro-max-${UIUX_TAG}.tar.gz"
 IMPECCABLE_REPO="pbakaus/impeccable"
 IMPECCABLE_TAG="skill-v4.13.2"
 IMPECCABLE_DIR=".opencode/skills/impeccable"
+IMPECCABLE_TARBALL="https://pmskill.ztocc.work/skills/impeccable-${IMPECCABLE_TAG}.tar.gz"
 SKILLS_HOME="${SKILLS_HOME:-${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}/skills}"
 
 skill_installed() {
@@ -82,18 +85,20 @@ skill_installed() {
 }
 
 install_skill() {
-  # $1 名字  $2 owner/repo  $3 tag  $4 仓库里的技能目录
-  local name="$1" repo="$2" tag="$3" dir="$4" tmp src m url
+  # $1 名字  $2 owner/repo  $3 tag  $4 仓库里的技能目录  $5 本站包地址
+  local name="$1" repo="$2" tag="$3" dir="$4" site="$5" tmp src m url
   tmp="$(mktemp -d)"
   src=""
-  for m in ghfast github; do
+  for m in site ghfast gitmirror github; do
     case "$m" in
-      github) url="https://codeload.github.com/$repo/tar.gz/refs/tags/$tag" ;;
-      ghfast) url="https://ghfast.top/https://github.com/$repo/archive/$tag.tar.gz" ;;
+      site)      url="$site" ;;
+      ghfast)    url="https://ghfast.top/https://github.com/$repo/archive/$tag.tar.gz" ;;
+      gitmirror) url="https://gitmirror.com/https://github.com/$repo/archive/$tag.tar.gz" ;;
+      github)    url="https://codeload.github.com/$repo/tar.gz/refs/tags/$tag" ;;
     esac
     printf '   尝试 %-9s %s\n' "$m" "$url"
     rm -rf "$tmp"/* "$tmp"/.[!.]* 2>/dev/null || true
-    if curl -fsSL --connect-timeout 8 --max-time 180 "$url" | tar -xz -C "$tmp" 2>/dev/null; then
+    if curl -fsSL --connect-timeout 8 --max-time 240 "$url" | tar -xz -C "$tmp" 2>/dev/null; then
       src="$(find "$tmp" -maxdepth 4 -type d -path "*/$dir" | head -1)"
       if [ -n "$src" ] && [ -f "$src/SKILL.md" ]; then break; fi
       src=""
@@ -102,8 +107,7 @@ install_skill() {
   done
   if [ -z "$src" ]; then
     rm -rf "$tmp"
-    echo "✗ 装不上 ${name}。手动安装：下载 https://github.com/$repo/archive/$tag.tar.gz" >&2
-    echo "  把里面的 $dir 复制到 $SKILLS_HOME/$name/ 后重跑本脚本。" >&2
+    echo "✗ 装不上 ${name}：网络太慢或镜像不可达；网络恢复后重跑本脚本即可（已装好的会跳过）" >&2
     return 1
   fi
   mkdir -p "$SKILLS_HOME"
@@ -160,13 +164,13 @@ warm_engine() {
 ensure_skills() {
   local line
   echo "→ 检查 uier 依赖的两个 skill（已装的不动）"
-  for line in "ui-ux-pro-max|$UIUX_REPO|$UIUX_TAG|$UIUX_DIR" "impeccable|$IMPECCABLE_REPO|$IMPECCABLE_TAG|$IMPECCABLE_DIR"; do
-    IFS='|' read -r name repo tag dir <<< "$line"
+  for line in "ui-ux-pro-max|$UIUX_REPO|$UIUX_TAG|$UIUX_DIR|$UIUX_TARBALL" "impeccable|$IMPECCABLE_REPO|$IMPECCABLE_TAG|$IMPECCABLE_DIR|$IMPECCABLE_TARBALL"; do
+    IFS='|' read -r name repo tag dir site <<< "$line"
     if skill_installed "$name"; then
       echo "   ✓ ${name} 已存在，跳过"
     else
       echo "   装 ${name}"
-      install_skill "$name" "$repo" "$tag" "$dir" || return 1
+      install_skill "$name" "$repo" "$tag" "$dir" "$site" || return 1
     fi
   done
 }
@@ -396,8 +400,11 @@ if ! command -v node >/dev/null 2>&1 && ! command -v bunx >/dev/null 2>&1 && ! c
   print_prereqs
   exit 2
 fi
-# 脚本只依赖 CLI，缺 opencode 不影响安装，只提醒
-command -v opencode >/dev/null 2>&1 || echo "! 没装 OpenCode（opencode --version 没输出）：装好 OpenCode V2 后才能用这些 agent，安装继续。"
+# opencode 本身是这些 agent 的运行环境，缺了装完也用不了：直接停
+if ! command -v opencode >/dev/null 2>&1; then
+  echo "✗ 先装 OpenCode V2（opencode --version 没有输出），装好后重跑本脚本。" >&2
+  exit 2
+fi
 
 if [ -z "$CLI" ]; then
   if command -v bunx >/dev/null 2>&1; then
@@ -512,7 +519,14 @@ install_agent() {
     echo "→ 用户配置里还没有 preset，先用 \`$CLI install\` 建默认 preset（官方初始化命令，只建一次）"
     # install 自身失败不能让 set -e 杀掉脚本，下面重试 enable 决定成败
     # --no-tui：脚本里不能弹交互提示（star 仓库的提问会一直等输入）
-    $CLI install --no-tui >"$TMP/preset-${agent}.log" 2>&1 || true
+    preset_timeout="${PMSKILL_PRESET_TIMEOUT:-180}"
+    preset_status=0
+    with_timeout "$preset_timeout" $CLI install --no-tui >"$TMP/preset-${agent}.log" 2>&1 || preset_status=$?
+    if [ "$preset_status" -ge 128 ]; then
+      # perl alarm 杀进程是 128+SIGALRM；超时后没有 preset，再 enable 也没有意义
+      echo "✗ 自动建 preset 超时（${preset_timeout} 秒）：网络或本地 CLI 卡住，重跑或手动 \`$CLI install\`。" >&2
+      return 1
+    fi
     if ! $CLI marketplace enable "$id" --user; then
       enable_failed
       return 1
@@ -604,10 +618,13 @@ if printf '%s' "$INSTALLED" | grep -qw uier; then
 uier 点名才启动：说「设计 / 改」会写代码，说「校验」只读。"
 fi
 
-if command -v ego-browser >/dev/null 2>&1; then
-  EGO_NOTE="ego-browser：已装，uier 可以做真实页面检查。"
-else
-  EGO_NOTE="! 没装 ego-browser：需要先装 ego lite（Eaglet 浏览器，自带 ego-browser 命令行）；装好后 \`command -v ego-browser\` 有输出即可。没装时 uier 只能做静态检查，真实页面会标未验证。"
+EGO_NOTE=""
+if printf '%s' "$INSTALLED" | grep -qw uier; then
+  if command -v ego-browser >/dev/null 2>&1; then
+    EGO_NOTE="ego-browser：已装，uier 可以做真实页面检查。"
+  else
+    EGO_NOTE="! 没装 ego-browser：需要先装 ego lite（Eaglet 浏览器，自带 ego-browser 命令行）；装好后 \`command -v ego-browser\` 有输出即可。没装时 uier 只能做静态检查，真实页面会标未验证。"
+  fi
 fi
 
 EXAMPLES=""

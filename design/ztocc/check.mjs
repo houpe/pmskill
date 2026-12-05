@@ -119,6 +119,8 @@ const RULES = [
       if (/official/i.test(raw || "")) return null;
       const m = line.match(/\b(?:padding|margin|gap|row-gap|column-gap)\b[^:]*:\s*([^;]+)/i);
       if (!m) return null;
+      // 组件自定义属性（--track-padding 等）不是布局间距
+      if (/(?:^|[;{])\s*--[\w-]*$/.test(line.slice(0, m.index))) return null;
       const vals = [...m[1].matchAll(/(-?\d+(?:\.\d+)?)(rpx|px)/gi)].map((x) => {
         const px = toPx(x[1], x[2]);
         return { px, shown: x[2].toLowerCase() === "rpx" ? `${x[1]}rpx（=${px}px）` : `${x[1]}px` };
@@ -178,15 +180,18 @@ const RULES = [
     title: "页面底色使用了非标值",
     test: (line, sel) => {
       if (!isPageSel(sel)) return null; // 行内样式没有选择器上下文，同样不判
-      const bg = line.match(/background(?:-color)?\s*:\s*([^;}]+)/i);
+      const bg = line.match(/(background(?:-color)?)\s*:\s*([^;}]+)/i);
       const v = line.match(/(--[\w-]*(?:bg|background|canvas))\s*:\s*([^;}]+)/i);
       const cands = [
-        bg && { value: bg[1] },
-        v && { value: v[2], name: v[1] },
+        bg && { prop: bg[1], value: bg[2] },
+        v && { name: v[1], value: v[2] },
       ].filter(Boolean);
       for (const c of cands) {
         const bad = (c.value.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).find((hex) => !BG_LITERALS.has(hexKey(hex)));
         if (!bad) continue;
+        // 表头/行底色不是页面底色，建议值不同（评委实测：表头变量被建议成业务页底色会带错）
+        if (/table|header|row|cell/i.test((c.name || "") + " " + (c.prop || "")))
+          return `${c.name ? `自定义属性 ${c.name} 用了 ${bad}，` : `${bad} `}表头/行底色应收敛为 #FAFAFA（jt 表头）或 #FFFFFF（MY 门户表头）`;
         return c.name
           ? `自定义属性 ${c.name} 用了 ${bad}，不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`
           : `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）`;

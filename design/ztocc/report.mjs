@@ -17,7 +17,9 @@ const KIND_LIST = ["ui-check", "ui-impl", "code-review"];
 // 报告会贴进 PR、截图和群聊，落盘前先抹掉手机号与口令（只动文字字段）
 const PHONE_RE = /\b(1[3-9]\d)[\s-]?\d{4}[\s-]?(\d{4})\b/g;
 const BEARER_RE = /Bearer\s+("[^"]*"|'[^']*'|[^\s"']+)/gi;
-const SECRET_RE = /(密码|password|passwd|pwd|token|secret|口令)(["']?\s*[:：=]\s*)("[^"]*"|'[^']*'|\S+)/gi;
+// 分隔符也允许纯空格（`密码 值`、`token abc`）；空格后面接中文的多半是正文（`token 生命周期`），不抹
+// 值只取到中文与中文标点为止，否则 `密码 ab，pwd cd` 会连后一段一起吞掉
+const SECRET_RE = /(密码|password|passwd|pwd|token|secret|口令)(["']?\s*[:：=]\s*|\s+(?=["'A-Za-z0-9{_$]))("[^"]*"|'[^']*'|[^\s，。；：、！？（）【】《》\u4e00-\u9fa5]+)/gi;
 // 裸 JWT 没有 token: 前缀，口令正则抓不到，只能按 eyJ 形状抹
 const JWT_RE = /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
 // 12 位以上纯数字（流水号）与 18 位身份证（末位可为 X）保留前 4 后 4；\b 挡住日期、1440x900 这类带分隔符的短数字

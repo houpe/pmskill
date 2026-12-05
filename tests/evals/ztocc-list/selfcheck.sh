@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 校验 ztocc-list 靶场：27 个已知问题在 fixture 上逐条测得出、在 fixture.clean 上一条都不出现。
+# 唯一例外：合规版整页仍是手写 HTML，静态规则会报 1 条 stack-mismatch，属正确的迁移提示。
 #
 # 只加载本地 file:// 页面，不发网络请求、不提交数据、不需要起服务。
 # 静态部分跑 design/ztocc/check.mjs，动态部分跑真实 Chrome 内核（ego-browser）。
@@ -209,7 +210,9 @@ async function run(page, dir) {
 
 const staticRules = async (file) => {
   const d = JSON.parse(await fs.readFile(TMP + "/" + file, "utf8"));
-  return [...new Set(d.findings.map((f) => f.rule))];
+  const counts = {};
+  for (const f of d.findings) counts[f.rule] = (counts[f.rule] || 0) + 1;
+  return counts;
 };
 
 try {
@@ -220,11 +223,13 @@ try {
   const ruleF = await staticRules("flaw.json");
   const ruleC = await staticRules("clean.json");
   const REQUIRED = ["banned-blue", "brand-literal", "card-shadow", "tiny-font", "letter-spacing", "loop-animation", "icon-stroke", "odd-spacing"];
-  const missing = REQUIRED.filter((r) => !ruleF.includes(r));
-  const leaked = ruleC.filter((r) => REQUIRED.includes(r) || r === "default-link-blue");
-  line("静态", "规范", "check.mjs 规则命中",
-    `[${ruleF.join(", ")}]`, `[${ruleC.join(", ") || "无"}]`,
-    missing.length === 0, leaked.length === 0);
+  const missing = REQUIRED.filter((r) => !ruleF[r]);
+  // 合规版整页也是手写 HTML，按新规则该提示迁移，只放行这 1 条 stack-mismatch
+  const leaked = Object.keys(ruleC).filter((r) => r !== "stack-mismatch");
+  const shown = (counts) => Object.entries(counts).map(([r, n]) => (n > 1 ? `${r}×${n}` : r)).join(", ") || "无";
+  line("静态", "规范", "check.mjs 规则命中（合规版放行 1 条 stack-mismatch）",
+    `[${shown(ruleF)}]`, `[${shown(ruleC)}]`,
+    missing.length === 0, leaked.length === 0 && ruleC["stack-mismatch"] === 1);
 
   line("S1", NOTE, "查询按钮底色", flaw.queryBg, clean.queryBg,
     flaw.queryBg === "rgb(64, 158, 255)", clean.queryBg === "rgb(0, 190, 190)");
@@ -314,7 +319,7 @@ try {
 
 if (exitCode === 0 && fails.length) exitCode = 1;
 if (exitCode === 0) {
-  console.log("---\nSELFCHECK PASS: 27 条在问题版全部测得出，合规版全部不出现");
+  console.log("---\nSELFCHECK PASS: 27 条在问题版全部测得出，合规版除 1 条 stack-mismatch（手写 HTML 应提示迁移）外全部不出现");
 } else if (fails.length) {
   console.log("---\nSELFCHECK FAIL: " + fails.join(", "));
 }
