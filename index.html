@@ -192,6 +192,7 @@
     <ul>
       <li><a href="#roles">分工</a></li>
       <li><a href="#use">怎么用</a></li>
+      <li><a href="#report">报告</a></li>
       <li><a href="#faq">问题</a></li>
     </ul>
   </div>
@@ -258,6 +259,34 @@
         <p>合并前说「用 cher 审这次改动」。它按严重、高、中、低分开列，每条都带文件和行号。</p>
       </li>
     </ol>
+  </div>
+</section>
+
+<section id="report">
+  <div class="wrap">
+    <h2>报告是文件，不是聊天记录</h2>
+    <p class="sub">每次检查都落在被检查项目根目录的 <code>ui-reports/&lt;时间-对象&gt;/</code>，目录自带 .gitignore，不进 git。</p>
+    <div class="grid">
+      <div class="card">
+        <span class="tag">report.html</span>
+        <h3>给产品经理看</h3>
+        <p>双击就能打开，带截图，可按严重度和类型筛选。先看高的，再看最上面的【技术栈不符合】。</p>
+      </div>
+      <div class="card">
+        <span class="tag">report.md</span>
+        <h3>给研发贴 PR</h3>
+        <p>同一次检查的纯文本版，每条都带现状、实测证据和改成什么，直接贴进 PR 或工单。</p>
+      </div>
+      <div class="card">
+        <span class="tag">report.json</span>
+        <h3>给程序读</h3>
+        <p>结构化结果，方便接进自己的看板或统计，不用再解析聊天记录。</p>
+      </div>
+    </div>
+    <div class="hero-actions" style="margin-top: 28px">
+      <a class="btn btn-ghost" href="/sample-report/report.html">看一份样例报告</a>
+      <span class="sub" style="margin: 0">靶场页面，不是真实项目。</span>
+    </div>
   </div>
 </section>
 
