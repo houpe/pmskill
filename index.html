@@ -8,7 +8,8 @@
 <style>
   /* 按本机风格卡 claude-site-web「Claude 暖陶纸感官网」实现。
      色值、字体栈、圆角均取自该规范，不自行发挥。
-     h1 用衬线是这张卡的硬要求（Georgia / Songti SC），是 Claude 的辨识点。 */
+     h1 用衬线是这张卡的硬要求（Georgia / Songti SC），是 Claude 的辨识点。
+     字号按 site/README.md 的档位表取值，不另加档。 */
   :root {
     --primary: #B84B2A;
     --primary-deep: #9E3D21;
@@ -37,6 +38,8 @@
   }
   .wrap { max-width: 900px; margin: 0 auto; padding: 0 28px; }
   a { color: inherit; }
+  /* 命令、路径和带连字符的产品名不从词中间断开 */
+  .nb { white-space: nowrap; }
 
   /* 暖纸顶栏 */
   nav {
@@ -49,7 +52,7 @@
   .logo { font-family: var(--serif); font-size: 19px; letter-spacing: -.01em; text-decoration: none; }
   .logo span { color: var(--primary); }
   nav ul { display: flex; gap: 28px; list-style: none; }
-  nav a { color: var(--text-2); text-decoration: none; font-size: 14px; transition: color .15s; }
+  nav a { color: var(--text-2); text-decoration: none; transition: color .15s; }
   nav a:hover { color: var(--text); }
 
   header { padding: 84px 0 76px; }
@@ -64,13 +67,13 @@
   h1 em { font-style: italic; color: var(--primary); }
   .lede {
     margin-top: 22px; max-width: 27em;
-    font-size: 17px; line-height: 1.7; color: var(--text-2);
+    font-size: 16px; line-height: 1.7; color: var(--text-2);
   }
   .hero-actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .btn {
     display: inline-flex; align-items: center;
     padding: 12px 24px; border-radius: 10px;
-    font-size: 15px; font-weight: 500;
+    font-size: 15.5px; font-weight: 500;
     text-decoration: none; border: 1px solid transparent;
     transition: background .15s, border-color .15s;
   }
@@ -89,17 +92,16 @@
     color: var(--text-2);
   }
   .install .cmd { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; }
-  .install .nb { white-space: nowrap; }
   .install .sign { color: var(--primary-deep); user-select: none; }
   .copy {
     flex: none; cursor: pointer;
-    font-family: var(--sans); font-size: 13.5px; font-weight: 500;
+    font-family: var(--sans); font-size: 15.5px; font-weight: 500; line-height: 1.2;
     color: var(--primary-ink); background: var(--primary);
-    border: 0; border-radius: 10px; padding: 8px 16px;
+    border: 0; border-radius: 10px; padding: 10px 18px;
     transition: background .15s;
   }
   .copy:hover { background: var(--primary-deep); }
-  .links { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 20px; font-size: 14.5px; }
+  .links { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 20px; }
   .links a {
     color: var(--text-2); text-decoration: underline;
     text-decoration-color: var(--border); text-underline-offset: 4px;
@@ -111,9 +113,10 @@
     display: block; width: 100%; height: auto; border-radius: 20px;
     box-shadow: 0 18px 44px -18px rgba(28, 25, 23, .22);
   }
-  .proof-cap { display: block; margin-top: 12px; font-size: 13.5px; color: var(--text-2); }
+  .proof-cap { display: block; margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
 
-  section { padding: 72px 0; border-top: 1px solid var(--border); }
+  /* 区块之间靠留白和标题分区，不画通栏线 */
+  section { padding: 72px 0; }
   h2 {
     font-family: var(--sans);
     font-size: 19px; font-weight: 600; line-height: 1.4;
@@ -136,10 +139,9 @@
     display: inline-block; font-family: var(--mono); font-size: 12px;
     color: var(--primary-deep); background: var(--surface-muted);
     padding: 3px 9px; border-radius: 8px; margin-bottom: 14px;
-    word-break: break-all;
   }
   .card h3 { font-family: var(--serif); font-size: 19px; font-weight: 600; margin-bottom: 8px; line-height: 1.35; }
-  .card p { font-size: 14.5px; line-height: 1.7; color: var(--text-2); }
+  .card p { line-height: 1.7; color: var(--text-2); }
 
   /* 报告三种文件：连续排版，用分隔线分组，不套卡片 */
   .files { margin: 0; }
@@ -148,7 +150,7 @@
     padding: 18px 0; border-top: 1px solid var(--border);
   }
   .files > div:last-child { border-bottom: 1px solid var(--border); }
-  .files dt { font-family: var(--mono); font-size: 14px; color: var(--primary-deep); }
+  .files dt { font-family: var(--mono); font-size: 13px; color: var(--primary-deep); }
   .files dd { margin: 0; color: var(--text-2); }
 
   ol.steps { list-style: none; counter-reset: step; }
@@ -166,21 +168,21 @@
     display: grid; place-items: center;
     font-family: var(--serif); font-size: 15px; color: var(--primary);
   }
-  ol.steps h3 { font-size: 16.5px; font-weight: 600; margin-bottom: 5px; }
-  ol.steps p { color: var(--text-2); font-size: 15px; line-height: 1.7; }
-  /* 步骤里的前置条件清单：复位 ol.steps li 的序号、竖线和缩进 */
-  ol.steps ul { margin: 12px 0; padding-left: 20px; }
+  ol.steps h3 { font-size: 16px; font-weight: 600; margin-bottom: 5px; }
+  ol.steps p { color: var(--text-2); line-height: 1.7; }
+  /* 步骤里的前置条件清单：复位 ol.steps li 的序号、竖线和缩进；实心圆点，不像待勾选的框 */
+  ol.steps ul { margin: 12px 0; padding-left: 20px; list-style: disc; }
   ol.steps ul li {
     counter-increment: none; position: static;
     padding: 3px 0; border: 0; margin: 0;
-    color: var(--text-2); font-size: 15px; line-height: 1.7;
+    color: var(--text-2); line-height: 1.7;
   }
   ol.steps ul li::before { content: none; }
   code {
-    font-family: var(--mono); font-size: .9em;
+    font-family: var(--mono); font-size: 13px;
     background: var(--surface-muted); border: 1px solid var(--border);
     padding: 1px 5px; border-radius: 6px;
-    white-space: pre-wrap; word-break: break-all;
+    white-space: normal; overflow-wrap: break-word;
   }
 
   details { border-bottom: 1px solid var(--border); }
@@ -193,10 +195,15 @@
   summary::-webkit-details-marker { display: none; }
   summary::after { content: "+"; color: var(--primary); font-size: 18px; font-weight: 400; flex: none; }
   details[open] summary::after { content: "\2212"; }
-  details p { padding: 0 0 18px; max-width: 42em; color: var(--text-2); font-size: 15px; line-height: 1.7; }
+  details p { padding: 0 0 18px; max-width: 42em; color: var(--text-2); line-height: 1.7; }
 
-  footer { padding: 46px 0 56px; border-top: 1px solid var(--border); }
-  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-2); }
+  footer { padding: 0 0 56px; }
+  /* 页脚分隔线画在内容列内侧，和上面的分隔线同宽 */
+  .foot {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    font-size: 12px; line-height: 1.5; color: var(--text-2);
+    border-top: 1px solid var(--border); padding-top: 32px;
+  }
   footer a { color: var(--text-2); text-decoration: none; }
   footer a:hover { color: var(--primary); }
 
@@ -212,10 +219,10 @@
     .wrap { padding: 0 20px; }
     h1 { font-size: 34px; }
     .install { font-size: 12px; padding: 8px 8px 8px 12px; gap: 10px; }
-    .copy { padding: 7px 12px; }
+    .copy { padding: 9px 14px; }
     .files > div { grid-template-columns: 1fr; gap: 4px; }
     .proof { margin-top: 32px; }
-    .proof img { aspect-ratio: 390 / 778; }
+    .proof img { aspect-ratio: 414 / 532; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; scroll-behavior: auto !important; }
@@ -251,10 +258,10 @@
     </div>
     <a class="proof" href="/sample-report/report.html">
       <picture>
-        <source media="(max-width: 640px)" srcset="assets/report-preview-m.webp" width="390" height="778">
-        <img src="assets/report-preview.webp" width="1120" height="710" alt="样例报告首屏：最上面是技术栈不符合提示，下面是问题数量统计、筛选按钮和问题列表">
+        <source media="(max-width: 640px)" srcset="assets/report-preview-m.webp" width="414" height="532">
+        <img src="assets/report-preview.webp" width="1120" height="386" alt="样例报告首屏：最上面是技术栈不符合提示，下面是问题数量统计">
       </picture>
-      <span class="proof-cap">样例报告（靶场页面，不是真实项目）：28 条问题，按严重度分级，每条带截图证据。</span>
+      <span class="proof-cap">样例报告（演示页面，不是真实项目）：28 条问题，按严重度分级，每条带截图证据。</span>
     </a>
   </div>
 </header>
@@ -290,14 +297,13 @@
     <ol class="steps">
       <li>
         <h3>装</h3>
-        <p>装之前先确认这四样：</p>
+        <p>装之前先确认这三样：</p>
         <ul>
-          <li>已装 OpenCode V2 和 oh-my-opencode-slim</li>
-          <li>用户配置里已有活动 preset（脚本不会替你选）</li>
+          <li>已装 OpenCode V2 和 <span class="nb">oh-my-opencode-slim</span></li>
           <li>装了 Node.js 或 Bun</li>
-          <li>uier 要做真实页面检查，还需要 ego-browser</li>
+          <li>uier 要做真实页面检查，还需要 <span class="nb">ego-browser</span></li>
         </ul>
-        <p>都齐了，一条命令装好两个搭档。第一次装 uier 时，脚本还会另外下载它依赖的两个第三方技能（ui-ux-pro-max 和 impeccable），下载不成功就装不完。装完在 OpenCode 里执行 <code>/reload</code>，或 <code>opencode api post /api/location/reload</code>。都不行再重启 OpenCode，后台服务是旧进程时只重启界面不够。</p>
+        <p>都齐了，复制上面那条命令，一次装好两个搭档。还没有 preset 也没关系，脚本会按官方默认建一个（默认 openai 模型，用不了就在会话里换）。装完在 OpenCode 里执行 <code>/reload</code>。</p>
       </li>
       <li>
         <h3>说</h3>
@@ -314,11 +320,11 @@
 <section id="report">
   <div class="wrap">
     <h2>报告是文件，不是聊天记录</h2>
-    <p class="sub">每次检查都落在被检查项目根目录的 <code>ui-reports/&lt;时间-对象&gt;/</code>，目录自带 .gitignore，不进 git。</p>
+    <p class="sub">每次检查都落在被检查项目根目录的 <code class="nb">ui-reports/&lt;时间-对象&gt;/</code>，目录自带 .gitignore，不进 git。</p>
     <dl class="files">
       <div>
         <dt>report.html</dt>
-        <dd>给产品经理看：双击就能打开，带截图，可按严重度和类型筛选。先看高的，再看最上面的【技术栈不符合】。</dd>
+        <dd>给产品经理看：双击就能打开，带截图，可按严重度和类型筛选。先看高的，再看最上面的 <span class="nb">【技术栈不符合】</span>。</dd>
       </div>
       <div>
         <dt>report.md</dt>
@@ -330,8 +336,7 @@
       </div>
     </dl>
     <div class="hero-actions" style="margin-top: 28px">
-      <a class="btn btn-ghost" href="/sample-report/report.html">看一份样例报告</a>
-      <span class="sub" style="margin: 0">靶场页面，不是真实项目。</span>
+      <a class="btn btn-ghost" href="/sample-report/report.html">看样例报告</a>
     </div>
   </div>
 </section>
@@ -345,16 +350,24 @@
         <p>不需要。安装脚本会处理依赖和路径。你只要说清楚改哪个页面、哪个区域、要什么效果。说不清就描述你看到的样子，比如「列表上方那排搜索框」。</p>
       </details>
       <details>
+        <summary>装的时候还会下载别的东西吗</summary>
+        <p>会。第一次装 uier 时，脚本还会另外下载它依赖的两个第三方技能（<span class="nb">ui-ux-pro-max</span> 和 impeccable）。下载不成功就装不完，重跑一次那条命令即可。</p>
+      </details>
+      <details>
+        <summary>装完没生效怎么办</summary>
+        <p>在 OpenCode 里执行 <code>/reload</code>。还不行就重启 OpenCode；后台服务是旧进程时，只重启界面不够。也可以在终端执行 <code>opencode api post /api/location/reload</code>。</p>
+      </details>
+      <details>
         <summary>它会自动改我的代码吗</summary>
         <p>不会。uier 默认只审查，只有你明确说设计、改、新增、补组件、换图标时才动手。cher 全程只读。</p>
       </details>
       <details>
         <summary>uier 怎么才会启动</summary>
-        <p>只认点名。说「用 uier 检查订单查询页」或「用 uier 改筛选区」它才动；只发网址或截图不会触发。</p>
+        <p>只认点名：说「用 uier 检查订单查询页」或「用 uier 改筛选区」它才动；只发网址或截图、不带「用 uier」不会触发。点名时也可以直接给一个测试环境网址，它打开这个网址检查，不需要本地代码。</p>
       </details>
       <details>
         <summary>没装浏览器，或模型看不了图会怎样</summary>
-        <p>没装 ego-browser 时，uier 只做静态检查，要实测的项标「未验证」。模型读不到图时，DOM 度量和交互照做，只有依赖截图的结论标「未验证」。标了「未验证」的项，自己再看一遍。</p>
+        <p>没装 <span class="nb">ego-browser</span> 时，uier 只做静态检查，要实测的项标「未验证」。模型读不到图时，DOM 度量和交互照做，只有依赖截图的结论标「未验证」。标了「未验证」的项，自己再看一遍。</p>
       </details>
       <details>
         <summary>和直接让 AI 写代码有什么区别</summary>
@@ -362,7 +375,7 @@
       </details>
       <details>
         <summary>支持哪些项目类型</summary>
-        <p>从项目文件和页面结构自动判断：移动端小程序、手机端 H5（按小程序规范）、后台管理（鲸天用 Element Plus，客户门户用 el-table-v2）、官网。判断不了会写明假设，你也可以直接指定。技术栈是硬规定：桌面端要 Vue 3 + Element Plus，小程序和手机端 H5 要 uni-app + uni-ui。不是的话，报告最上面会单列【技术栈不符合】，并问你要不要迁。</p>
+        <p>从项目文件和页面结构自动判断：移动端小程序、手机端 H5（按小程序规范）、后台管理（鲸天用 Element Plus，客户门户用 <span class="nb">el-table-v2</span>）、官网。判断不了会写明假设，你也可以直接指定。技术栈是硬规定：桌面端要 Vue 3 + Element Plus，小程序和手机端 H5 要 <span class="nb">uni-app</span> + <span class="nb">uni-ui</span>。不是的话，报告最上面会单列【技术栈不符合】，并问你要不要迁。</p>
       </details>
     </div>
   </div>
@@ -370,8 +383,10 @@
 
 <footer>
   <div class="wrap">
-    <div>© 2026 pmskill · ZTOCC</div>
-    <div><a href="https://github.com/houpe/pmskill">GitHub</a></div>
+    <div class="foot">
+      <div>© 2026 pmskill · ZTOCC</div>
+      <div><a href="https://github.com/houpe/pmskill">GitHub</a></div>
+    </div>
   </div>
 </footer>
 <script>
