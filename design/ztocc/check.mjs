@@ -3,7 +3,7 @@
  * ZTOCC 设计体系检查器（只读静态启发式）
  *
  * 用法：
- *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / Vue / JSX / TSX / HTML（依赖取最近的 package.json）
+ *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / WXSS / Vue / JSX / TSX / HTML（依赖取最近的 package.json）
  *   node check.mjs src --json              # 机器可读输出
  *   node check.mjs src --quiet             # 只输出违规项
  *
@@ -15,7 +15,7 @@
 import { readdir, readFile, lstat } from "node:fs/promises";
 import { join, extname, basename, relative, dirname, resolve } from "node:path";
 
-const EXTS = new Set([".css", ".scss", ".less", ".sass", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
+const EXTS = new Set([".css", ".scss", ".less", ".sass", ".wxss", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
 // 压缩产物（*.min.css 等）混在源码目录里只贡献噪声
 const MINIFIED = /\.min\.(css|js|jsx|tsx|html?|vue)$/i;
 // 只认文件名恰为 package.json 的 JSON：组件库依赖只写在这里，其它 .json 仍不扫
@@ -41,6 +41,14 @@ const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap",
 // :root 单列：\b 在 ':' 前不成边界，放进分组里永远匹配不到
 const PAGE_SEL = /\b(body|html|#app|\.app-container|\.main-container|\.main-wrapper|\.page-container|\.layout-container|#console-body|\.console-body)\b|:root/;
 
+// 青色只有两个（DESIGN.md §2.1 D4）；下列是明确的色阶与既存值，#004B64 由 wrong-dark-cyan 专管，避免同一行报两条
+const BRAND_LITERALS = new Set([
+  "00BEBE", "00263C", "00B9B9", "4ED5CC", "E8FFFB", "00999E", "007A83", "005D68",
+  "00424D", "24C7C2", "AFF1E8", "7CE3D9", "D7F8F4", "004B64",
+]);
+// 页面底色白名单（DESIGN.md §10 D5）
+const BG_LITERALS = new Set(["F3F9FE", "F2F3F5", "F5F5F5", "FFFFFF"]);
+
 const RULES = [
   {
     id: "banned-blue",
@@ -65,11 +73,9 @@ const RULES = [
     level: "⚠️",
     title: "品牌青存在多个字面量",
     test: (line, sel) => {
-      const m = line.match(/#00b9b9|#01bebe|#06b0b0|#00dddd/i);
-      if (!m) return null;
-      // spinner 实测取 micro-app 层 primary #00B9B9（DESIGN.md §8.8.2），只放行这一个值
-      if (/^#00b9b9$/i.test(m[0]) && /\b(loading|spinner|circular)\b/i.test(line + " " + sel)) return null;
-      return `发现 ${m[0]}，青色只有两个：淡青 #00BEBE、深青 #00263C（以后台为准）；主色应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外`;
+      const hexes = line.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi);
+      const bad = hexes && hexes.find((hex) => isStrayCyan(hex, line + " " + sel));
+      return bad ? `发现 ${bad}，青色只有两个：淡青 #00BEBE、深青 #00263C（以后台为准）；主色应收敛为 #00BEBE（DESIGN.md §2.1 D4）；spinner 用 #00B9B9 属例外` : null;
     },
   },
   {
@@ -89,10 +95,12 @@ const RULES = [
     level: "🚫",
     title: "字号低于 12px",
     test: (line) => {
-      const m = line.match(/font-size\s*:\s*(\d+(?:\.\d+)?)\s*px/i);
+      const m = line.match(/font-size\s*:\s*(\d+(?:\.\d+)?)\s*(rpx|px)/i);
       if (!m) return null;
-      const v = parseFloat(m[1]);
-      return v < 12 ? `font-size: ${v}px，下限为 12px（DESIGN.md §3.3）` : null;
+      const px = toPx(m[1], m[2]);
+      if (px >= 12) return null;
+      const shown = m[2].toLowerCase() === "rpx" ? `${m[1]}rpx（=${px}px）` : `${m[1]}px`;
+      return `font-size: ${shown}，下限为 12px（DESIGN.md §3.3）`;
     },
   },
   {
@@ -105,9 +113,12 @@ const RULES = [
       if (/official/i.test(raw || "")) return null;
       const m = line.match(/\b(?:padding|margin|gap|row-gap|column-gap)\b[^:]*:\s*([^;]+)/i);
       if (!m) return null;
-      const vals = [...m[1].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((x) => parseFloat(x[1]));
-      const bad = vals.filter((v) => v % 4 !== 0 && Math.abs(v) > 0);
-      return bad.length ? `间距含非 4 倍数：${bad.map((v) => v + "px").join(", ")}（DESIGN.md §5.3）` : null;
+      const vals = [...m[1].matchAll(/(-?\d+(?:\.\d+)?)(rpx|px)/gi)].map((x) => {
+        const px = toPx(x[1], x[2]);
+        return { px, shown: x[2].toLowerCase() === "rpx" ? `${x[1]}rpx（=${px}px）` : `${x[1]}px` };
+      });
+      const bad = vals.filter((v) => v.px % 4 !== 0 && Math.abs(v.px) > 0);
+      return bad.length ? `间距含非 4 倍数：${bad.map((v) => v.shown).join(", ")}（DESIGN.md §5.3）` : null;
     },
   },
   {
@@ -161,8 +172,10 @@ const RULES = [
     title: "页面底色使用了非标值",
     test: (line, sel) => {
       if (!PAGE_SEL.test(sel)) return null; // 行内样式没有选择器上下文，同样不判
-      const m = line.match(/#f9f9f9|#f0f2f5/i);
-      return m ? `${m[0]} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）` : null;
+      const m = line.match(/background(?:-color)?\s*:\s*([^;}]+)/i);
+      if (!m) return null;
+      const bad = (m[1].match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).find((hex) => !BG_LITERALS.has(hexKey(hex)));
+      return bad ? `${bad} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）` : null;
     },
   },
   {
@@ -413,6 +426,41 @@ function rgbToHex(line) {
     const rgb = args.slice(0, 3).map(Number);
     return rgb.every((n) => n <= 255) ? "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("").toUpperCase() : raw;
   });
+}
+
+/** 白名单比对键：3 位补全成 6 位大写（#fff → FFFFFF）。 */
+function hexKey(hex) {
+  const h = hex.slice(1);
+  return (h.length === 3 ? [...h].map((c) => c + c).join("") : h).toUpperCase();
+}
+
+/** rpx 按小程序 750 设计稿折算：1rpx = 0.5px。 */
+function toPx(num, unit) {
+  return unit.toLowerCase() === "rpx" ? parseFloat(num) / 2 : parseFloat(num);
+}
+
+/** 6 位十六进制（不带 #）→ { h: 0–360, s: 0–1, l: 0–1 }。 */
+function hexToHsl(key) {
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(key.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  if (!d) return { h: 0, s: 0, l };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s, l };
+}
+
+/** 品牌青区间（hue 160–200、饱和度 ≥0.25、亮度 0.12–0.95）内的字面量算漂移。 */
+function isStrayCyan(hex, context) {
+  const key = hexKey(hex);
+  if (BRAND_LITERALS.has(key)) {
+    // spinner 实测取 micro-app 层 primary #00B9B9（DESIGN.md §8.8.2），只在该上下文放行
+    return key === "00B9B9" && !/\b(loading|spinner|circular)\b/i.test(context);
+  }
+  const { h, s, l } = hexToHsl(key);
+  return h >= 160 && h <= 200 && s >= 0.25 && l >= 0.12 && l <= 0.95;
 }
 
 /** 剥掉注释后：空行与本体系 token 定义行不参与判定，避免自伤 */

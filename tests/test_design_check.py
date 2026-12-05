@@ -76,6 +76,24 @@ class CheckTests(unittest.TestCase):
         self.write('dark2.css', 'a { color: #1F2D3D; }\n')
         self.assertEqual(report(str(self.dir))[1]['total'], 0)
 
+    def test_stray_cyans_in_range_are_brand_literals(self):
+        # 评委实测：非标准青（区间内）必须报，不再只认四个字面量
+        self.write('stray.css', '.a { color: #159a91; }\n.b { color: #19a099; }\n.c { color: #0f5e57; }\n.d { color: #1f8a70; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('brand-literal', n) for n in (1, 2, 3, 4)])
+        self.assertIn('#159a91', data['findings'][0]['message'])
+
+    def test_whitelisted_cyans_are_not_literals(self):
+        self.write('okcyan.css', '.a { color: #00BEBE; }\n.b { background: #00263C; }\n.c { background: #4ED5CC; }\n.d { background: #E8FFFB; }\n.e { color: #00999E; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_cyan_rgb_is_literal_but_var_and_grays_are_not(self):
+        self.write('mix.css', '.a { background: rgb(21,154,145); }\n.b { color: var(--brand); }\n.c { background: #FAFAFA; }\n.d { color: #303133; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('brand-literal', 1)], proc.stdout)
+
     def test_foreign_ui_lib_in_package_json(self):
         self.write('package.json', '{\n  "dependencies": {\n    "ant-design-vue": "^4.0.0",\n    "element-plus": "^2.7.0"\n  }\n}\n')
         proc, data = report(str(self.dir / 'package.json'))
@@ -146,6 +164,20 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('odd-spacing', '⚠️')])
+
+    def test_wxss_is_scanned_and_rpx_converted(self):
+        # 1rpx = 0.5px：13rpx = 6.5px 非 4 倍数；24rpx = 12px 字号合格
+        self.write('mp/index.wxss', '.card {\n  padding: 13rpx;\n  font-size: 24rpx;\n}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['rule'] for f in data['findings']]), (0, ['odd-spacing']), proc.stdout)
+        self.assertIn('13rpx', data['findings'][0]['message'])
+
+    def test_rpx_font_below_12px_is_tiny(self):
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "element-plus": "^2.7.0"}}\n')
+        self.write('page.vue', '<style scoped>\n.t {\n  font-size: 20rpx;\n}\n.u {\n  font-size: 24rpx;\n}\n</style>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('tiny-font', 3)], proc.stdout)
+        self.assertIn('20rpx', data['findings'][0]['message'])
 
     def test_ms_transition_is_measured(self):
         self.write('slow.css', 'a { transition: all 500ms; }\n')
@@ -233,6 +265,12 @@ class CheckTests(unittest.TestCase):
         self.write('bg4.css', ':root { background: #F0F2F5; }\n.tag-disabled { background: #F0F2F5; }\n')
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, [(f['rule'], f['line']) for f in data['findings']]), (0, [('bg-drift', 1)]), proc.stdout)
+
+    def test_bg_drift_reports_any_non_whitelisted_page_background(self):
+        # 页面级底色：白名单以外一律报；组件自己的灰底仍不判
+        self.write('bg5.css', 'body{background:#f2f7f4}\nbody{background:#F3F9FE}\n.tag-disabled{background:#F0F2F5}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['line'] for f in data['findings']]), (0, [1]), proc.stdout)
 
     def test_card_shadow_across_lines(self):
         # .el-card 与 box-shadow 不在同一行是最常见写法

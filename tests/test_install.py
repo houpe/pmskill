@@ -431,9 +431,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.0"})
+        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.1"})
         self.assertEqual(self.installed_version("cher"), "1.3.2")
-        self.assertEqual(self.installed_version("uier"), "1.5.0")
+        self.assertEqual(self.installed_version("uier"), "1.5.1")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -560,6 +560,12 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.design_skill().read_text(), before)
 
     # ---- skills 目录 ---------------------------------------------------
+    def test_uiux_skill_repo_is_the_skill_fork(self):
+        # 上游仓库改名为 ui-ux-pro-max-skill；旧名 404 会让全新机器装不上 uier
+        text = INSTALL_SH.read_text()
+        self.assertIn('UIUX_REPO="nextlevelbuilder/ui-ux-pro-max-skill"', text)
+        self.assertNotIn('nextlevelbuilder/ui-ux-pro-max"', text)
+
     def test_design_skill_uses_xdg_default(self):
         xdg = self.mkdir("xdg")
         (xdg / "opencode").mkdir(parents=True, exist_ok=True)
@@ -640,6 +646,12 @@ exec {CLI} "$@"
         self.assertEqual(len(self.cli_calls("marketplace enable")), 2)
         self.assertEqual(self.installed_version(), LATEST["cher"])
         self.assertIn("cher/cher", self.enabled_agents())
+
+    def test_missing_preset_bootstrap_mentions_switch_model(self):
+        shim = self.cli_shim(fail_enable=1)
+        result = self.install(CLI=shim)
+        self.assert_success(result)
+        self.assertEqual(result.stdout.count("请在会话里换一个模型"), 1)
 
     def test_enable_and_install_failure_falls_back_to_error(self):
         shim = self.cli_shim(fail_enable=99, fail_install=True)

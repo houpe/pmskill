@@ -195,14 +195,17 @@ class ReportTests(unittest.TestCase):
         self.assertIn('agent', proc.stderr)
         self.assertFalse((self.dir / 'report.html').exists())
 
-    def test_missing_agent_version_exits_2(self):
-        # 两份真实报告缺 agentVersion，事后追不到是哪一版 agent 出的，必须当失败
+    def test_missing_agent_version_renders_as_unknown(self):
+        # 契约变化：2026-12-05 评委实测两份真实报告缺 agentVersion，硬失败挡住了全部渲染；
+        # 改为填 unknown 继续渲染，页脚显示「版本未知」，追不到版本不再是阻断项
         data = dict(FULL)
         data.pop('agentVersion')
         proc = self.render(data)
-        self.assertEqual(proc.returncode, 2)
-        self.assertIn('agentVersion', proc.stderr)
-        self.assertFalse((self.dir / 'report.html').exists())
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        self.assertIn('版本未知', html)
+        self.assertIn('版本未知', md)
+        self.assertIn(FULL['title'], html)
 
     def test_sensitive_values_are_redacted(self):
         data = dict(FULL)
@@ -241,6 +244,50 @@ class ReportTests(unittest.TestCase):
             self.assertNotIn('abc123', body)
         self.assertIn('196****5555', html)
         self.assertIn('curl -H "Authorization: Bearer 已脱敏" https://api/x', md)
+
+    def test_phone_with_spaces_is_redacted(self):
+        # 138 1234 5678 这种写法常出现在口头记录和截图文字里
+        data = dict(FULL, environment='beta，验证账号 138 1234 5678')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('138 1234 5678', body)
+            self.assertIn('138****5678', body)
+
+    def test_phone_with_dashes_is_redacted(self):
+        data = dict(FULL, environment='beta，验证账号 138-1234-5678')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('138-1234-5678', body)
+            self.assertIn('138****5678', body)
+
+    def test_bare_jwt_is_redacted(self):
+        # 裸 JWT 不带 token: 前缀，口令正则抓不到，必须按 eyJ 形状单独抹
+        jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'
+        data = dict(FULL, findings=[{
+            'id': 'H1', 'severity': '中', 'type': '逻辑', 'title': '请求头带出了登录态',
+            'where': 'src/api/request.js:8', 'what': '控制台能抄到 ' + jwt,
+            'evidence': 'Authorization 里是 ' + jwt, 'fix': '别打印请求头',
+        }])
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn(jwt, body)
+            self.assertIn('已脱敏', body)
+
+    def test_title_and_project_are_redacted(self):
+        # 标题和项目名会进 <title>、页眉和 PR，之前漏掉了
+        data = dict(FULL, title='工单 13812345678 页面检查', project='鲸天 13812345678')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('13812345678', body)
+            self.assertIn('138****5678', body)
 
     def test_findings_sorted_by_severity(self):
         data = dict(FULL, findings=[

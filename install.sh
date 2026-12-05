@@ -24,7 +24,7 @@ BRANCH="${BRANCH:-main}"
 agent_id() {
   case "$1" in
     cher) ID="cher/cher"; LATEST="1.3.2" ;;
-    uier) ID="cher/uier"; LATEST="1.5.0" ;;
+    uier) ID="cher/uier"; LATEST="1.5.1" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -68,7 +68,7 @@ fetch_bundle() {
 }
 
 # ---- uier 依赖的两个 skill ------------------------------------------------
-UIUX_REPO="nextlevelbuilder/ui-ux-pro-max"
+UIUX_REPO="nextlevelbuilder/ui-ux-pro-max-skill"
 UIUX_TAG="v2.15.0"
 UIUX_DIR=".claude/skills/ui-ux-pro-max"
 IMPECCABLE_REPO="pbakaus/impeccable"
@@ -474,6 +474,7 @@ install_agent() {
       enable_failed
       return 1
     fi
+    echo "  ! preset 已按官方默认建好（openai 模型）；如果当前账号用不了，请在会话里换一个模型"
   fi
 
   echo "→ 校验"

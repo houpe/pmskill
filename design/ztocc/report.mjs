@@ -14,10 +14,12 @@ import { dirname, join, resolve } from "node:path";
 
 const SEVERITIES = ["严重", "高", "中", "低"];
 const KIND_LIST = ["ui-check", "ui-impl", "code-review"];
-// 报告会贴进 PR、截图和群聊，落盘前先抹掉手机号与口令（只动文字字段，标题与项目名不动）
-const PHONE_RE = /\b(1[3-9]\d)\d{4}(\d{4})\b/g;
+// 报告会贴进 PR、截图和群聊，落盘前先抹掉手机号与口令（只动文字字段）
+const PHONE_RE = /\b(1[3-9]\d)[\s-]?\d{4}[\s-]?(\d{4})\b/g;
 const BEARER_RE = /Bearer\s+("[^"]*"|'[^']*'|[^\s"']+)/gi;
 const SECRET_RE = /(密码|password|passwd|pwd|token|secret|口令)(["']?\s*[:：=]\s*)("[^"]*"|'[^']*'|\S+)/gi;
+// 裸 JWT 没有 token: 前缀，口令正则抓不到，只能按 eyJ 形状抹
+const JWT_RE = /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
 
 // 截图只认自己那一层的 shots/：挡掉 ../ 与 file:/// 一类越界路径
 const SHOT_RE = /^shots\/[A-Za-z0-9_.@-]+\.(png|jpe?g|webp)$/i;
@@ -125,11 +127,12 @@ function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
-// 先换 Bearer 再换口令，否则 token: Bearer xxx 只会脱掉半个值
+// 先换 Bearer 再换口令，否则 token: Bearer xxx 只会脱掉半个值；JWT 排在手机号前，避免被当成号码拆开
 function redact(value) {
   return text(value)
     .replace(BEARER_RE, "Bearer 已脱敏")
     .replace(SECRET_RE, "$1$2已脱敏")
+    .replace(JWT_RE, "已脱敏")
     .replace(PHONE_RE, "$1****$2");
 }
 
@@ -245,18 +248,18 @@ function normalize(data) {
   if (!Array.isArray(data.findings)) fail("findings 必须是数组（没有问题时写空数组）");
   const agent = text(data.agent).trim();
   if (!agent) fail("agent 必须是生成报告的 agent 名（如 uier、cher），不能为空");
-  const agentVersion = text(data.agentVersion).trim();
-  if (!agentVersion) fail("agentVersion 必须是非空字符串（报告要能追到哪一版 agent 生成）");
+  // 缺版本不再拦渲染（真实报告常漏写），填 unknown，页脚显示「版本未知」
+  const agentVersion = text(data.agentVersion).trim() || "unknown";
   return {
     kind: text(data.kind),
-    title,
+    title: redact(title),
     // 卡片顺序不能靠 agent 自觉，渲染前按 严重→高→中→低 稳定排一次
     findings: data.findings
       .map(finding_of)
       .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)),
     agent,
     agentVersion,
-    project: text(data.project),
+    project: redact(data.project),
     target: redact(data.target),
     end: text(data.end),
     mode: text(data.mode),
@@ -283,6 +286,10 @@ function now_text() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function agent_text(r) {
+  return [r.agent, r.agentVersion === "unknown" ? "版本未知" : r.agentVersion].filter(Boolean).join(" ");
+}
+
 function meta_line(r) {
   const items = [];
   const add = (label, value) => {
@@ -297,7 +304,7 @@ function meta_line(r) {
   add("环境", r.environment);
   add("登录方式", login_text(r));
   add("开始时间", r.startedAt);
-  add("agent", [r.agent, r.agentVersion].filter(Boolean).join(" "));
+  add("agent", agent_text(r));
   return items.join(" · ");
 }
 
@@ -396,7 +403,7 @@ function render_html(r) {
   if (r.checks.length)
     main.push(section_html("静态校验", table_html(["命令", "退出码", "结果"], r.checks.map((c) => [c.command || "—", c.exit || "—", c.result || "—"]))));
   if (r.next.length) main.push(section_html("后续建议", list_html(r.next)));
-  const who = r.agent ? `由 pmskill 的 ${esc([r.agent, r.agentVersion].filter(Boolean).join(" "))} 生成` : "由 pmskill 生成";
+  const who = r.agent ? `由 pmskill 的 ${esc(agent_text(r))} 生成` : "由 pmskill 生成";
   main.push(`<footer>${who} · ${esc(now_text())}</footer>`);
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -449,7 +456,7 @@ function render_md(r) {
     ["环境", r.environment],
     ["登录方式", login_text(r)],
     ["开始时间", r.startedAt],
-    ["agent", [r.agent, r.agentVersion].filter(Boolean).join(" ")],
+    ["agent", agent_text(r)],
   ].filter(([, value]) => value);
   for (const [label, value] of meta) out.push(`- ${label}：${md_cell(value)}`);
   if (meta.length) out.push("");
@@ -520,7 +527,7 @@ function render_md(r) {
     for (const item of r.next) out.push(`- ${md_cell(item)}`);
     out.push("");
   }
-  const who = r.agent ? `由 pmskill 的 ${[r.agent, r.agentVersion].filter(Boolean).join(" ")} 生成` : "由 pmskill 生成";
+  const who = r.agent ? `由 pmskill 的 ${agent_text(r)} 生成` : "由 pmskill 生成";
   out.push("---", "", `${who} · ${now_text()}`, "");
   return out.join("\n");
 }
