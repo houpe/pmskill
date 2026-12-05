@@ -430,9 +430,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.2.0", "uier": "1.2.0"})
+        self.assertEqual(LATEST, {"cher": "1.2.0", "uier": "1.2.1"})
         self.assertEqual(self.installed_version("cher"), "1.2.0")
-        self.assertEqual(self.installed_version("uier"), "1.2.0")
+        self.assertEqual(self.installed_version("uier"), "1.2.1")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):

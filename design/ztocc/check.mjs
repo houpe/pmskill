@@ -25,7 +25,7 @@ const FOREIGN_UI = new Set([
   "tdesign-react", "tdesign-miniprogram", "@arco-design/web-vue", "@arco-design/web-react",
 ]);
 // raw/、screenshots/ 是抓取存档与截图，不是产品代码，扫进来只会淹没真实问题
-const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "reference-ztoccui", "reference-official-framework"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "reference-ztoccui", "reference-official-framework", "vendor"]);
 
 /* ── 判据表 ─────────────────────────────────────────────────────── */
 

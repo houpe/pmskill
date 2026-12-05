@@ -178,6 +178,14 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
 
+    def test_vendor_dir_is_skipped(self):
+        # 第三方库自带的样式（如 public/vendor/element-plus/index.css）不算项目自己的问题
+        self.write('vendor/lib/index.css', '.x { color: #409EFF; font-size: 10px; }\n')
+        self.write('own.css', '.y { padding: 4px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual((data['scanned'], data['total']), (1, 0), proc.stdout)
+
     def test_symlink_does_not_escape(self):
         scan = self.dir / 'scan'
         scan.mkdir()

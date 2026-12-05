@@ -11,7 +11,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.2.0` · `uier 1.2.0`
+当前版本：`cher 1.2.0` · `uier 1.2.1`
 
 ---
 
@@ -570,7 +570,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.2.0`、`uier 1.2.0`。
+当前：`cher 1.2.0`、`uier 1.2.1`。
 
 ### 跑测试
 
@@ -626,7 +626,7 @@ pmskill/
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.2.0.json            # 当前
+│       └── 1.2.1.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/
