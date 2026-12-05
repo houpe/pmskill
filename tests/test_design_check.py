@@ -188,6 +188,52 @@ class CheckTests(unittest.TestCase):
         self.write('c3.css', '.a { color: #00BEBE; } // 旧 #409EFF\n.b { background: url(http://x/y.png); }\n')
         self.assertEqual(report(str(self.dir))[1]['total'], 0)
 
+    def test_bg_drift_only_reports_page_containers(self):
+        # 页面底色规则只管页面级容器；组件自己的灰底（禁用态色块等）不是页面底色
+        self.write('bg.css', '.tag-disabled{background:#F0F2F5}\nbody{background:#F0F2F5}\n#console-body{background:#F9F9F9}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['line'] for f in data['findings']]), (0, [2, 3]), proc.stdout)
+
+    def test_bg_drift_component_gray_is_not_reported(self):
+        self.write('bg2.css', '.tag-disabled { background: #F0F2F5; }\n')
+        self.assertEqual(report(str(self.dir))[1]['total'], 0)
+
+    def test_bg_drift_inside_media_still_reports(self):
+        # @media 包一层的 body 仍是页面底色
+        self.write('bg3.css', '@media (min-width: 768px) {\n  body { background: #F9F9F9; }\n}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('bg-drift', 2)], proc.stdout)
+
+    def test_element_blue_as_rgb_is_banned(self):
+        # rgb() 与 #RRGGBB 是同一个颜色，规则不能只认十六进制
+        self.write('rgb.css', 'a { color: rgb(64,158,255); }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['rule'] for f in data['findings']]), (1, ['banned-blue']), proc.stdout)
+        self.assertIn('rgb(64,158,255)', data['findings'][0]['snippet'])  # 原文保留
+
+    def test_brand_cyan_as_rgb_is_brand_literal(self):
+        self.write('rgb2.css', '.a { background: rgb(1,190,190); }\n.b { background: rgb(6,176,176); }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['rule'] for f in data['findings']]), (0, ['brand-literal', 'brand-literal']), proc.stdout)
+        self.assertIn('#01BEBE', data['findings'][0]['message'])  # 报错信息给归一化值
+
+    def test_dark_cyan_as_rgb_passes(self):
+        self.write('rgb3.css', '.a { background: rgb(0,38,60); }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_space_separated_rgb_is_not_rewritten(self):
+        # rgb(220 223 230 / 1) 是空格分隔新语法，不归一化、不崩、不误报
+        self.write('rgb4.css', '.box { box-shadow: rgb(220 223 230 / 1) 0 0 0 1px inset; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_bg_drift_root_is_page_level(self):
+        # :root 上的底色就是页面底色；组件选择器仍不判
+        self.write('bg4.css', ':root { background: #F0F2F5; }\n.tag-disabled { background: #F0F2F5; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [(f['rule'], f['line']) for f in data['findings']]), (0, [('bg-drift', 1)]), proc.stdout)
+
     def test_card_shadow_across_lines(self):
         # .el-card 与 box-shadow 不在同一行是最常见写法
         self.write('card.css', '.el-card {\n  background: #fff;\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);\n}\n')

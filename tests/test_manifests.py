@@ -146,6 +146,17 @@ class ManifestTests(unittest.TestCase):
                      '本次没有登录，只检查到登录页', '"ok": false'):
             self.assertIn(item, prompt, f'uier 提示词缺少登录规则 {item}')
 
+    def test_url_mode_and_masking_ship(self):
+        # 评委卡点：给网址就能查；报告落盘前脱敏；带版本；修完再查。
+        prompt = latest('uier')['prompt']
+        for item in ('点名给的是网址', '不起服务、不读源码', '196****5555', '已脱敏', 'agentVersion',
+                     'compare', '修完再查'):
+            self.assertIn(item, prompt, f'uier 提示词缺少 {item}')
+        for agent in ('uier', 'cher'):
+            p = latest(agent)['prompt']
+            for item in ('手机号保留前 3 后 4', '已脱敏', 'agentVersion', '严重 → 高 → 中 → 低'):
+                self.assertIn(item, p, f'{agent} 提示词缺少 {item}')
+
     def test_display_names(self):
         self.assertEqual(latest('cher')['displayName'], 'cher')
         self.assertEqual(latest('uier')['displayName'], 'uier')

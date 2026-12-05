@@ -14,6 +14,11 @@ import { dirname, join, resolve } from "node:path";
 
 const SEVERITIES = ["严重", "高", "中", "低"];
 const KIND_LIST = ["ui-check", "ui-impl", "code-review"];
+// 报告会贴进 PR、截图和群聊，落盘前先抹掉手机号与口令（只动文字字段，标题与项目名不动）
+const PHONE_RE = /\b(1[3-9]\d)\d{4}(\d{4})\b/g;
+const BEARER_RE = /Bearer\s+("[^"]*"|'[^']*'|[^\s"']+)/gi;
+const SECRET_RE = /(密码|password|passwd|pwd|token|secret|口令)(["']?\s*[:：=]\s*)("[^"]*"|'[^']*'|\S+)/gi;
+
 // 截图只认自己那一层的 shots/：挡掉 ../ 与 file:/// 一类越界路径
 const SHOT_RE = /^shots\/[A-Za-z0-9_.@-]+\.(png|jpe?g|webp)$/i;
 // shortcut: 正文照抄 #409EFF 这类被 check.mjs 禁止的字面色值时，扫生成页也会命中；报告放在被检查项目的 ui-reports/ 下，check.mjs 跳过该目录。
@@ -120,8 +125,16 @@ function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
+// 先换 Bearer 再换口令，否则 token: Bearer xxx 只会脱掉半个值
+function redact(value) {
+  return text(value)
+    .replace(BEARER_RE, "Bearer 已脱敏")
+    .replace(SECRET_RE, "$1$2已脱敏")
+    .replace(PHONE_RE, "$1****$2");
+}
+
 function strings(value) {
-  return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
+  return Array.isArray(value) ? value.filter((item) => typeof item === "string").map(redact) : [];
 }
 
 function shot_path(path) {
@@ -140,11 +153,11 @@ function finding_of(raw, index) {
     id: text(raw.id) || `F${index + 1}`,
     severity: raw.severity,
     type,
-    title,
-    where: text(raw.where),
-    what: text(raw.what),
-    evidence: text(raw.evidence),
-    fix: text(raw.fix),
+    title: redact(title),
+    where: redact(raw.where),
+    what: redact(raw.what),
+    evidence: redact(raw.evidence),
+    fix: redact(raw.fix),
     source: text(raw.source),
     shots: strings(raw.shots).filter(shot_path),
   };
@@ -154,12 +167,12 @@ function records(value, keys) {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item) => item && typeof item === "object" && !Array.isArray(item))
-    .map((item) => Object.fromEntries(keys.map((key) => [key, text(item[key])])));
+    .map((item) => Object.fromEntries(keys.map((key) => [key, redact(item[key])])));
 }
 
 function mismatch_of(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const out = { is: text(value.is), standard: text(value.standard), scope: text(value.scope), question: text(value.question) };
+  const out = { is: redact(value.is), standard: redact(value.standard), scope: redact(value.scope), question: redact(value.question) };
   return out.is || out.standard || out.scope || out.question ? out : null;
 }
 
@@ -200,7 +213,18 @@ const LOGIN_WAYS = { existing: "已有的登录态", "project-demo": "项目文�
 function login_of(value) {
   if (value === undefined || value === null) return null;
   if (typeof value !== "object" || Array.isArray(value)) fail("login 必须是对象（{ok, method, account, note}）");
-  return { ok: value.ok === true, method: text(value.method), account: text(value.account), note: text(value.note) };
+  return { ok: value.ok === true, method: text(value.method), account: text(value.account), note: redact(value.note) };
+}
+
+function count_of(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+}
+
+function compare_of(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) fail("compare 必须是对象（{fixed, added, remaining, note}）");
+  return { fixed: count_of(value.fixed), added: count_of(value.added), remaining: count_of(value.remaining), note: redact(value.note) };
 }
 
 function login_text(r) {
@@ -219,20 +243,27 @@ function normalize(data) {
   const title = text(data.title).trim();
   if (!title) fail("title 必须是非空字符串");
   if (!Array.isArray(data.findings)) fail("findings 必须是数组（没有问题时写空数组）");
+  const agent = text(data.agent).trim();
+  if (!agent) fail("agent 必须是生成报告的 agent 名（如 uier、cher），不能为空");
+  const agentVersion = text(data.agentVersion).trim();
+  if (!agentVersion) fail("agentVersion 必须是非空字符串（报告要能追到哪一版 agent 生成）");
   return {
     kind: text(data.kind),
     title,
-    findings: data.findings.map(finding_of),
-    agent: text(data.agent),
-    agentVersion: text(data.agentVersion),
+    // 卡片顺序不能靠 agent 自觉，渲染前按 严重→高→中→低 稳定排一次
+    findings: data.findings
+      .map(finding_of)
+      .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)),
+    agent,
+    agentVersion,
     project: text(data.project),
-    target: text(data.target),
+    target: redact(data.target),
     end: text(data.end),
     mode: text(data.mode),
     startedAt: text(data.startedAt),
     viewports: strings(data.viewports),
-    dataSource: text(data.dataSource),
-    environment: text(data.environment),
+    dataSource: redact(data.dataSource),
+    environment: redact(data.environment),
     stackMismatch: mismatch_of(data.stackMismatch),
     login: login_of(data.login),
     checks: records(data.checks, ["command", "exit", "result"]),
@@ -242,6 +273,7 @@ function normalize(data) {
     excluded: records(data.excluded, ["suspicion", "reason"]),
     changes: records(data.changes, ["file", "what"]),
     next: strings(data.next),
+    compare: compare_of(data.compare),
   };
 }
 
@@ -297,6 +329,11 @@ function counts_html(r) {
   return `<div class="counts">${body}</div>`;
 }
 
+function compare_html(c) {
+  const note = c.note ? `<p>${esc(c.note)}</p>` : "";
+  return section_html("与上轮对比", `<p>已修 ${c.fixed} 条，新增 ${c.added} 条，仍在 ${c.remaining} 条。</p>${note}`);
+}
+
 function filters_html(r) {
   const group = (name, label, values) => {
     const buttons = values
@@ -347,6 +384,7 @@ function render_html(r) {
   if (r.login && !r.login.ok) main.push(login_alert_html(r.login));
   if (r.stackMismatch) main.push(alert_html(r.stackMismatch));
   main.push(counts_html(r));
+  if (r.compare) main.push(compare_html(r.compare));
   const findings = r.findings.length ? r.findings.map(finding_html).join("") : '<p class="empty">没有发现问题。</p>';
   main.push(`<section class="bare"><h2>问题</h2>${filters_html(r)}${findings}</section>`);
   if (r.changes.length) main.push(section_html("改动", table_html(["文件", "改了什么"], r.changes.map((c) => [c.file || "—", c.what || "—"]))));
@@ -434,6 +472,12 @@ function render_md(r) {
   out.push("| --- | --- | --- | --- | --- | --- | --- |");
   out.push(`| ${count("严重")} | ${count("高")} | ${count("中")} | ${count("低")} | ${r.passed.length} | ${r.specGaps.length} | ${r.unverified.length} |`);
   out.push("");
+  if (r.compare) {
+    out.push("## 与上轮对比", "");
+    out.push(`已修 ${r.compare.fixed} 条，新增 ${r.compare.added} 条，仍在 ${r.compare.remaining} 条。`);
+    if (r.compare.note) out.push(md_cell(r.compare.note));
+    out.push("");
+  }
   out.push("## 问题");
   out.push("");
   if (r.findings.length) for (const f of r.findings) out.push(...md_finding(f));

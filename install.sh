@@ -23,8 +23,8 @@ BRANCH="${BRANCH:-main}"
 
 agent_id() {
   case "$1" in
-    cher) ID="cher/cher"; LATEST="1.3.1" ;;
-    uier) ID="cher/uier"; LATEST="1.4.0" ;;
+    cher) ID="cher/cher"; LATEST="1.3.2" ;;
+    uier) ID="cher/uier"; LATEST="1.5.0" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -377,6 +377,15 @@ fi
 echo "→ npm 源：$NPM_REGISTRY"
 echo "→ 使用 CLI：$CLI"
 
+# preset 缺失时用官方初始化命令补建，整个脚本最多试一次
+PRESET_READY=0
+
+enable_failed() {
+  echo "✗ 包已安装，但启用失败；没有动其他项目的配置。" >&2
+  echo "  marketplace 启用前要求用户配置里已有 preset（oh-my-opencode-slim 的前置条件）。" >&2
+  echo "  先建好 preset 再重跑本脚本（脚本不替你选 preset）：$CLI install" >&2
+}
+
 TMP="$(mktemp -d)"
 
 # ---- 单个 agent 的安装 ----------------------------------------------------
@@ -452,10 +461,19 @@ install_agent() {
 
   echo "→ 启用（用户级，所有项目可用）"
   if ! $CLI marketplace enable "$id" --user; then
-    echo "✗ 包已安装，但启用失败；没有动其他项目的配置。" >&2
-    echo "  marketplace 启用前要求用户配置里已有 preset（oh-my-opencode-slim 的前置条件）。" >&2
-    echo "  先建好 preset 再重跑本脚本（脚本不替你选 preset）：$CLI install" >&2
-    return 1
+    if [ "$PRESET_READY" = "1" ]; then
+      enable_failed
+      return 1
+    fi
+    PRESET_READY=1
+    echo "→ 用户配置里还没有 preset，先用 \`$CLI install\` 建默认 preset（官方初始化命令，只建一次）"
+    # install 自身失败不能让 set -e 杀掉脚本，下面重试 enable 决定成败
+    # --no-tui：脚本里不能弹交互提示（star 仓库的提问会一直等输入）
+    $CLI install --no-tui >"$TMP/preset-${agent}.log" 2>&1 || true
+    if ! $CLI marketplace enable "$id" --user; then
+      enable_failed
+      return 1
+    fi
   fi
 
   echo "→ 校验"
@@ -542,6 +560,12 @@ if printf '%s' "$INSTALLED" | grep -qw uier; then
 uier 点名才启动：说「设计 / 改」会写代码，说「校验」只读。"
 fi
 
+if command -v ego-browser >/dev/null 2>&1; then
+  EGO_NOTE="ego-browser：已装，uier 可以做真实页面检查。"
+else
+  EGO_NOTE="! 没装 ego-browser：uier 只能做静态检查，真实页面会标未验证。装好后重跑本脚本即可。"
+fi
+
 cat <<EOF
 
 装好了。重启 opencode 后，agent 列表里会多出：${NAMES}
@@ -550,6 +574,7 @@ cat <<EOF
   用 uier 改订单列表页的筛选区，补上分页
   用 cher 审这次改动
 ${MODEL_NOTE}
+${EGO_NOTE}
 
 卸载：
   $CLI marketplace uninstall cher/cher --global

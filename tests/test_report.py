@@ -89,7 +89,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn('### H1 严重 · 规范 · 筛选按钮用了默认蓝', self.text('report.md'))
 
     def test_minimal_report_renders(self):
-        proc = self.render({'schema': 1, 'kind': 'code-review', 'title': '最小报告', 'findings': []})
+        proc = self.render({'schema': 1, 'kind': 'code-review', 'title': '最小报告',
+                            'agent': 'cher', 'agentVersion': '2.0.0', 'findings': []})
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('最小报告', self.text())
         self.assertIn('# 最小报告', self.text('report.md'))
@@ -109,14 +110,16 @@ class ReportTests(unittest.TestCase):
         self.assertFalse((self.dir / 'report.html').exists())
 
     def test_bad_severity_exits_2(self):
-        data = {'schema': 1, 'kind': 'ui-check', 'title': '坏严重度', 'findings': [{'severity': '致命', 'type': '规范', 'title': 'x'}]}
+        data = {'schema': 1, 'kind': 'ui-check', 'title': '坏严重度', 'agent': 'uier', 'agentVersion': '1.0.0',
+                'findings': [{'severity': '致命', 'type': '规范', 'title': 'x'}]}
         proc = self.render(data)
         self.assertEqual(proc.returncode, 2)
         self.assertIn('severity', proc.stderr)
         self.assertFalse((self.dir / 'report.html').exists())
 
     def test_title_is_escaped(self):
-        data = {'schema': 1, 'kind': 'ui-check', 'title': '<script>alert(1)</script>', 'findings': []}
+        data = {'schema': 1, 'kind': 'ui-check', 'title': '<script>alert(1)</script>',
+                'agent': 'uier', 'agentVersion': '1.0.0', 'findings': []}
         proc = self.render(data)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         html = self.text()
@@ -128,6 +131,8 @@ class ReportTests(unittest.TestCase):
             'schema': 1,
             'kind': 'ui-check',
             'title': '截图路径',
+            'agent': 'uier',
+            'agentVersion': '1.0.0',
             'findings': [{'id': 'H9', 'severity': '低', 'type': '规范', 'title': 'x',
                           'shots': ['../x.png', 'file:///etc/x.png', 'shots/a.png']}],
         }
@@ -149,8 +154,8 @@ class ReportTests(unittest.TestCase):
 
     def test_login_missing_shows_banner(self):
         # 没登录时报告最上面必须有醒目提示，不能让人以为检查完了
-        data = {'schema': 1, 'kind': 'ui-check', 'title': '没登录的报告', 'findings': [],
-                'login': {'ok': False, 'method': 'none', 'note': '登录需要 UAS 账号'}}
+        data = {'schema': 1, 'kind': 'ui-check', 'title': '没登录的报告', 'agent': 'uier', 'agentVersion': '1.0.0',
+                'findings': [], 'login': {'ok': False, 'method': 'none', 'note': '登录需要 UAS 账号'}}
         proc = self.render(data)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         html = self.text()
@@ -160,8 +165,8 @@ class ReportTests(unittest.TestCase):
         self.assertLess(html.index('没有登录，只检查到登录页'), html.index('<article') if '<article' in html else len(html))
 
     def test_login_demo_is_noted_not_alerted(self):
-        data = {'schema': 1, 'kind': 'ui-check', 'title': 'mock 登录的报告', 'findings': [],
-                'login': {'ok': True, 'method': 'mock', 'account': 'demo', 'note': ''}}
+        data = {'schema': 1, 'kind': 'ui-check', 'title': 'mock 登录的报告', 'agent': 'uier', 'agentVersion': '1.0.0',
+                'findings': [], 'login': {'ok': True, 'method': 'mock', 'account': 'demo', 'note': ''}}
         proc = self.render(data)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         html = self.text()
@@ -170,15 +175,109 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn('没有登录', html)
 
     def test_no_login_field_has_no_alert(self):
-        proc = self.render({'schema': 1, 'kind': 'ui-check', 'title': '没写 login', 'findings': []})
+        proc = self.render({'schema': 1, 'kind': 'ui-check', 'title': '没写 login',
+                            'agent': 'uier', 'agentVersion': '1.0.0', 'findings': []})
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn('没有登录', self.text())
         self.assertNotIn('登录方式', self.text())
 
     def test_login_not_object_exits_2(self):
-        proc = self.render({'schema': 1, 'kind': 'ui-check', 'title': 'login 写错', 'findings': [], 'login': 'yes'})
+        proc = self.render({'schema': 1, 'kind': 'ui-check', 'title': 'login 写错',
+                            'agent': 'uier', 'agentVersion': '1.0.0', 'findings': [], 'login': 'yes'})
         self.assertEqual(proc.returncode, 2)
         self.assertIn('login', proc.stderr)
+
+    def test_missing_agent_exits_2(self):
+        data = dict(FULL)
+        data.pop('agent')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('agent', proc.stderr)
+        self.assertFalse((self.dir / 'report.html').exists())
+
+    def test_missing_agent_version_exits_2(self):
+        # 两份真实报告缺 agentVersion，事后追不到是哪一版 agent 出的，必须当失败
+        data = dict(FULL)
+        data.pop('agentVersion')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('agentVersion', proc.stderr)
+        self.assertFalse((self.dir / 'report.html').exists())
+
+    def test_sensitive_values_are_redacted(self):
+        data = dict(FULL)
+        data['environment'] = 'beta，验证账号 19600005555'
+        data['dataSource'] = 'token: abc123 的接口 mock'
+        data['next'] = ['别把 Bearer sk-live-999 写进报告']
+        data['findings'] = [{
+            'id': 'H1', 'severity': '中', 'type': '逻辑', 'title': '返回了手机号 19600005555',
+            'where': 'mock/order.js:12', 'what': '列表接口带出 19600005555，HTTP 400 时白屏',
+            'evidence': '密码：abc123', 'fix': '"token": "xyz"',
+        }]
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('19600005555', body)
+            self.assertNotIn('abc123', body)
+            self.assertNotIn('xyz', body)
+            self.assertNotIn('sk-live-999', body)
+        self.assertIn('196****5555', html)
+        self.assertIn('密码：已脱敏', html)
+        self.assertIn('"token": 已脱敏', md)
+        self.assertIn('HTTP 400', html)        # 普通数字不误伤
+        self.assertIn('1440x900', html)
+
+    def test_target_and_check_command_are_redacted(self):
+        # 页面名和命令行里同样会出现手机号与 Bearer 口令
+        data = dict(FULL, target='订单查询 19600005555',
+                    checks=[{'command': 'curl -H "Authorization: Bearer abc123" https://api/x',
+                             'exit': '0', 'result': '200'}])
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('19600005555', body)
+            self.assertNotIn('abc123', body)
+        self.assertIn('196****5555', html)
+        self.assertIn('curl -H "Authorization: Bearer 已脱敏" https://api/x', md)
+
+    def test_findings_sorted_by_severity(self):
+        data = dict(FULL, findings=[
+            {'id': 'L1', 'severity': '低', 'type': '规范', 'title': '低优先级问题'},
+            {'id': 'S1', 'severity': '严重', 'type': '规范', 'title': '严重问题'},
+            {'id': 'M1', 'severity': '中', 'type': '规范', 'title': '中优先级问题'},
+        ])
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        got = [html.index(f'data-id="{i}"') for i in ('S1', 'M1', 'L1')]
+        self.assertEqual(got, sorted(got), html)
+        got = [md.index(t) for t in ('严重问题', '中优先级问题', '低优先级问题')]
+        self.assertEqual(got, sorted(got), md)
+
+    def test_compare_section_between_counts_and_findings(self):
+        data = dict(FULL, compare={'fixed': 3, 'added': 1, 'remaining': 5, 'note': '上轮 6 条只修了 3 条'})
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            for line in ('与上轮对比', '已修 3 条', '新增 1 条', '仍在 5 条', '上轮 6 条只修了 3 条'):
+                self.assertIn(line, body)
+        self.assertLess(html.index('class="counts"'), html.index('与上轮对比'))
+        self.assertLess(html.index('与上轮对比'), html.index('<article'))
+
+    def test_compare_numbers_default_to_zero(self):
+        data = dict(FULL, compare={'note': '只写了备注'})
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('已修 0 条', self.text())
+        self.assertIn('新增 0 条', self.text('report.md'))
+
+    def test_no_compare_section_by_default(self):
+        self.assertEqual(self.render(FULL).returncode, 0)
+        self.assertNotIn('与上轮对比', self.text())
+        self.assertNotIn('与上轮对比', self.text('report.md'))
 
     def test_rendered_html_passes_design_check(self):
         data = dict(FULL, title='订单列表页界面检查')

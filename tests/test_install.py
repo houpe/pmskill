@@ -431,9 +431,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.1", "uier": "1.4.0"})
-        self.assertEqual(self.installed_version("cher"), "1.3.1")
-        self.assertEqual(self.installed_version("uier"), "1.4.0")
+        self.assertEqual(LATEST, {"cher": "1.3.2", "uier": "1.5.0"})
+        self.assertEqual(self.installed_version("cher"), "1.3.2")
+        self.assertEqual(self.installed_version("uier"), "1.5.0")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -600,12 +600,53 @@ class InstallTest(unittest.TestCase):
         self.assertNotIn("装好了", result.stdout)
         self.assertIn("marketplace status", result.stderr)
 
-    def test_enable_failure_without_preset(self):
-        (self.config / "oh-my-opencode-slim.jsonc").unlink()
-        result = self.install()
+    def cli_shim(self, fail_enable=1, fail_install=False):
+        # 代理真实 CLI：记录每次调用，按次数让 enable 失败，可选让 install 失败
+        log = self.tmp / "cli.log"
+        count = self.tmp / "enable.count"
+        path = self.bin / "cli-shim"
+        path.write_text(f'''#!/bin/sh
+echo "$*" >> "{log}"
+case "$1" in
+  install)
+    {"exit 1" if fail_install else 'exec ' + CLI + ' "$@"'} ;;
+  marketplace)
+    if [ "$2" = "enable" ]; then
+      n=$(cat "{count}" 2>/dev/null || echo 0)
+      n=$((n+1))
+      echo "$n" > "{count}"
+      if [ "$n" -le {fail_enable} ]; then
+        echo "Select an active preset before enabling marketplace packages" >&2
+        exit 1
+      fi
+    fi ;;
+esac
+exec {CLI} "$@"
+''')
+        path.chmod(0o755)
+        return str(path)
+
+    def cli_calls(self, name):
+        log = self.tmp / "cli.log"
+        parts = name.split()
+        return [line for line in log.read_text().splitlines() if line.split()[:len(parts)] == parts]
+
+    def test_missing_preset_bootstraps_with_install_once(self):
+        shim = self.cli_shim(fail_enable=1)
+        result = self.install(CLI=shim)
+        self.assert_success(result)
+        self.assertIn("建默认 preset", result.stdout)
+        self.assertEqual(len(self.cli_calls("install")), 1)
+        self.assertEqual(len(self.cli_calls("marketplace enable")), 2)
+        self.assertEqual(self.installed_version(), LATEST["cher"])
+        self.assertIn("cher/cher", self.enabled_agents())
+
+    def test_enable_and_install_failure_falls_back_to_error(self):
+        shim = self.cli_shim(fail_enable=99, fail_install=True)
+        result = self.install(CLI=shim)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("装好了", result.stdout)
-        self.assertIn("preset", result.stderr)
+        self.assertIn("先建好 preset", result.stderr)
         self.assertEqual(self.installed_version(), LATEST["cher"])
 
     def shim(self, command, body):
@@ -674,6 +715,21 @@ class InstallTest(unittest.TestCase):
         result = self.install(stdin=INSTALL_SH.read_text(), PATH=self.isolated_path())
         self.assert_success(result)
         self.assertEqual(self.installed_version(), LATEST["cher"])
+
+    # ---- ego-browser 提示 -------------------------------------------------
+    def test_notes_missing_ego_browser(self):
+        result = self.install(PATH=self.isolated_path(with_npx=False))
+        self.assert_success(result)
+        self.assertIn("没装 ego-browser", result.stdout)
+
+    def test_notes_installed_ego_browser(self):
+        fake = self.bin / "ego-browser"
+        fake.write_text("#!/bin/sh\nexit 0\n")
+        fake.chmod(0o755)
+        result = self.install(PATH=self.isolated_path(with_npx=False))
+        self.assert_success(result)
+        self.assertIn("ego-browser：已装", result.stdout)
+        self.assertNotIn("没装 ego-browser", result.stdout)
 
     # ---- uier 提示 -----------------------------------------------------
     def test_uier_session_bundle_mentions_inheritance(self):

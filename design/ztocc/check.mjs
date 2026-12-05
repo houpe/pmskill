@@ -37,6 +37,10 @@ const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap",
 
 /* ── 判据表 ─────────────────────────────────────────────────────── */
 
+// 页面底色只由页面级容器决定；组件自己的灰底（禁用态色块等）不算页面底色（DESIGN.md D5）
+// :root 单列：\b 在 ':' 前不成边界，放进分组里永远匹配不到
+const PAGE_SEL = /\b(body|html|#app|\.app-container|\.main-container|\.main-wrapper|\.page-container|\.layout-container|#console-body|\.console-body)\b|:root/;
+
 const RULES = [
   {
     id: "banned-blue",
@@ -155,7 +159,8 @@ const RULES = [
     id: "bg-drift",
     level: "⚠️",
     title: "页面底色使用了非标值",
-    test: (line) => {
+    test: (line, sel) => {
+      if (!PAGE_SEL.test(sel)) return null; // 行内样式没有选择器上下文，同样不判
       const m = line.match(/#f9f9f9|#f0f2f5/i);
       return m ? `${m[0]} 不在底色白名单，业务页用 #F3F9FE，表单页用 #F2F3F5（DESIGN.md §10 D5）` : null;
     },
@@ -402,6 +407,14 @@ function longestMs(value) {
   return all.length ? Math.max(...all) : null;
 }
 
+/** rgb()/rgba() 与 #RRGGBB 是同一种颜色，交判定前归一成大写十六进制；只认逗号写法，空格分隔新语法原样留着。 */
+function rgbToHex(line) {
+  return line.replace(/\brgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*[\d.]+%?\s*)?\)/gi, (raw, ...args) => {
+    const rgb = args.slice(0, 3).map(Number);
+    return rgb.every((n) => n <= 255) ? "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("").toUpperCase() : raw;
+  });
+}
+
 /** 剥掉注释后：空行与本体系 token 定义行不参与判定，避免自伤 */
 function isNoise(code) {
   const t = code.trim();
@@ -423,8 +436,9 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
     const code = stripped.text;
     if (isNoise(code)) return;
     ctx = nextSelector(code, ctx);
+    const norm = rgbToHex(code); // 归一化只给规则用，snippet 仍是原文
     for (const rule of RULES) {
-      const msg = rule.test(code, ctx.sel, line);
+      const msg = rule.test(norm, ctx.sel, line);
       if (msg) {
         findings.push({
           file: relative(process.cwd(), file),
