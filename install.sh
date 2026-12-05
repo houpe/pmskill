@@ -379,14 +379,34 @@ else
 fi
 
 # ---- 依赖 -----------------------------------------------------------------
+# 缺前置的机器走不到安装，把 README「从零到能用」清单直接打出来，照做就能回来重跑
+print_prereqs() {
+  cat <<'EOF'
+还差前置，照着做（每步都有自查）：
+  1) node -v                      # 没版本号就装 https://nodejs.org
+  2) opencode --version           # 没装就先装 OpenCode V2
+  3) bunx oh-my-opencode-slim@latest install
+     bunx oh-my-opencode-slim marketplace status
+  4) 回来重跑：curl -fsSL https://pmskill.ztocc.work/install.sh | bash
+  5) command -v ego-browser       # uier 做真实页面检查需要 ego lite（Eaglet 浏览器）
+EOF
+}
+
+if ! command -v node >/dev/null 2>&1 && ! command -v bunx >/dev/null 2>&1 && ! command -v npx >/dev/null 2>&1; then
+  print_prereqs
+  exit 2
+fi
+# 脚本只依赖 CLI，缺 opencode 不影响安装，只提醒
+command -v opencode >/dev/null 2>&1 || echo "! 没装 OpenCode（opencode --version 没输出）：装好 OpenCode V2 后才能用这些 agent，安装继续。"
+
 if [ -z "$CLI" ]; then
   if command -v bunx >/dev/null 2>&1; then
     CLI="bunx oh-my-opencode-slim"
   elif command -v npx >/dev/null 2>&1; then
     CLI="npx oh-my-opencode-slim"
   else
-    echo "缺少 bunx 和 npx。装 bun：https://bun.sh 或装 Node.js" >&2
-    exit 1
+    print_prereqs
+    exit 2
   fi
 fi
 if command -v node >/dev/null 2>&1; then
@@ -394,8 +414,8 @@ if command -v node >/dev/null 2>&1; then
 elif command -v bun >/dev/null 2>&1; then
   JS=bun
 else
-  echo "找不到 node 或 bun，无法校验 bundle。" >&2
-  exit 1
+  print_prereqs
+  exit 2
 fi
 
 echo "→ npm 源：$NPM_REGISTRY"

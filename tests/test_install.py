@@ -737,6 +737,23 @@ exec {CLI} "$@"
         self.assert_success(result)
         self.assertEqual(self.installed_version(), LATEST["cher"])
 
+    # ---- 缺前置清单 ---------------------------------------------------
+    def test_missing_prereqs_prints_checklist_and_exits_2(self):
+        # node/bunx/npx 全缺：不做任何安装，直接把 README 的自查清单打出来
+        path = Path(self.isolated_path(with_npx=False))
+        (path / "node").unlink()
+        result = self.install(CLI="", PATH=str(path))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("照着做", result.stdout)
+        self.assertIn("opencode --version", result.stdout)
+        self.assertNotIn("装好了", result.stdout)
+
+    def test_missing_opencode_warns_but_installs(self):
+        # 脚本只依赖 CLI：缺 opencode 只警告，安装照常走完
+        result = self.install(CLI="", PATH=self.isolated_path())
+        self.assert_success(result)
+        self.assertIn("没装 OpenCode", result.stdout)
+
     # ---- ego-browser 提示 -------------------------------------------------
     def test_notes_missing_ego_browser(self):
         result = self.install(PATH=self.isolated_path(with_npx=False))
