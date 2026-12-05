@@ -11,7 +11,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.3.0` · `uier 1.3.0`
+当前版本：`cher 1.3.1` · `uier 1.3.1`
 
 ---
 
@@ -178,7 +178,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.0.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.1.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -332,7 +332,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.3.0.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.3.1.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -553,7 +553,7 @@ flowchart LR
   "manifest": {
     "id": "cher/cher",
     "agentName": "cher",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "model": { "source": "session" },
     "tools": ["read", "glob", "grep", "bash"],
     "prompt": "..."
@@ -594,7 +594,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.3.0`、`uier 1.3.0`。
+当前：`cher 1.3.1`、`uier 1.3.1`。
 
 ### 跑测试
 
@@ -643,14 +643,14 @@ pmskill/
 │   │   ├── 1.0.5.json           # 上一版
 │   │   ├── 1.0.6.json           # 上一版
 │   │   ├── 1.1.0.json           # 上一版
-│   │   └── 1.3.0.json            # 当前
+│   │   └── 1.3.1.json            # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.3.0.json            # 当前
+│       └── 1.3.1.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/

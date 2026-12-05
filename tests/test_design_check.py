@@ -284,6 +284,63 @@ class CheckTests(unittest.TestCase):
         self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
         self.assertEqual(run(str(fifo)).returncode, 2)
 
+    def test_rule_is_capped_with_summary(self):
+        # 同一条规则刷屏时只留前 40 条，总数与分布照实报
+        self.write('many.css', '.x { padding: 3px; }\n' * 45)
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(data['total'], 45)
+        self.assertEqual(data['summary']['byRule']['odd-spacing'], {'level': '⚠️', 'title': '间距非 4 的倍数', 'count': 45})
+        self.assertEqual(data['summary']['total'], 45)
+        self.assertEqual(data['summary']['shown'], len(data['findings']))
+        self.assertEqual([f['rule'] for f in data['findings']].count('odd-spacing'), 40)
+        self.assertTrue(data['summary']['truncated'])
+        self.assertIn('还有 5 条', run(str(self.dir)).stdout)
+
+    def test_stack_and_foreign_rules_are_never_capped(self):
+        # 技术栈与组件库依赖是结论型条目，不能被封顶吃掉
+        self.write('package.json', '{"dependencies": {"react": "^18.0.0", "antd": "^5.0.0"}}\n')
+        self.write('index.html', '<div id="root"></div>\n')
+        self.write('many.css', '.x { padding: 3px; }\n' * 45)
+        proc, data = report(str(self.dir))
+        rules = [f['rule'] for f in data['findings']]
+        self.assertEqual((proc.returncode, rules.count('odd-spacing')), (0, 40), proc.stdout)
+        self.assertEqual(rules.count('stack-mismatch'), 1)
+        self.assertEqual(rules.count('foreign-ui-lib'), 1)
+        self.assertEqual(data['summary']['byRule']['stack-mismatch']['count'], 1)
+
+    def test_src_target_uses_parent_package_json(self):
+        # 目标是 src（只有 .tsx）时，技术栈与组件库都落在上层 package.json 上
+        self.write('package.json', '{\n  "dependencies": {\n    "react": "^18.0.0",\n    "antd": "^5.0.0"\n  }\n}\n')
+        self.write('src/app.tsx', 'export default () => null;\n')
+        proc, data = report(str(self.dir / 'src'))
+        self.assertEqual((proc.returncode, data['scanned']), (0, 1), proc.stdout)
+        stack = [f for f in data['findings'] if f['rule'] == 'stack-mismatch']
+        self.assertEqual(len(stack), 1, proc.stdout)
+        self.assertIn('react', stack[0]['message'])
+        self.assertTrue(stack[0]['file'].endswith('src/app.tsx'))
+        foreign = [f for f in data['findings'] if f['rule'] == 'foreign-ui-lib']
+        self.assertEqual(len(foreign), 1, proc.stdout)
+        self.assertTrue(foreign[0]['file'].endswith('package.json'))
+        self.assertEqual(foreign[0]['line'], 4)
+
+    def test_root_package_json_reported_once(self):
+        # 根上的 package.json 既被扫、又供依赖判定用，只报一次
+        self.write('ok.css', 'a { color: #00BEBE; }\n')
+        self.write('package.json', '{"dependencies": {"antd": "^5.0.0"}}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned']), (0, 2), proc.stdout)
+        self.assertEqual([(f['rule'], f['line']) for f in data['findings']], [('foreign-ui-lib', 1)])
+        self.assertTrue(data['findings'][0]['file'].endswith('package.json'))
+
+    def test_minified_files_are_skipped(self):
+        # 压缩产物混在源码目录里只贡献噪声
+        self.write('ok.css', 'a { color: #00BEBE; }\n')
+        self.write('lib/theme.min.css', 'a { color: #409EFF; font-size: 10px; }\n')
+        self.write('lib/legacy.MIN.css', 'a { color: #409EFF; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
+
     @unittest.skipIf(os.geteuid() == 0, 'root 无视文件权限')
     def test_unreadable_file_exits_2(self):
         path = self.write('locked.css', 'a { color: #00BEBE; }\n')

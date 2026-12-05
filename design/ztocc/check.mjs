@@ -3,7 +3,7 @@
  * ZTOCC 设计体系检查器（只读静态启发式）
  *
  * 用法：
- *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / Vue / JSX / TSX / HTML（目录根上的 package.json 一并查依赖）
+ *   node check.mjs <目录或文件>            # 扫 CSS / SCSS / LESS / Vue / JSX / TSX / HTML（依赖取最近的 package.json）
  *   node check.mjs src --json              # 机器可读输出
  *   node check.mjs src --quiet             # 只输出违规项
  *
@@ -13,9 +13,11 @@
  */
 
 import { readdir, readFile, lstat } from "node:fs/promises";
-import { join, extname, basename, relative, dirname } from "node:path";
+import { join, extname, basename, relative, dirname, resolve } from "node:path";
 
 const EXTS = new Set([".css", ".scss", ".less", ".sass", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
+// 压缩产物（*.min.css 等）混在源码目录里只贡献噪声
+const MINIFIED = /\.min\.(css|js|jsx|tsx|html?|vue)$/i;
 // 只认文件名恰为 package.json 的 JSON：组件库依赖只写在这里，其它 .json 仍不扫
 const isPkgJson = (p) => basename(p) === "package.json";
 // 桌面端只许 Element Plus / el-table-v2，小程序只许 uni-ui（DESIGN.md §1）
@@ -28,6 +30,9 @@ const FOREIGN_UI = new Set([
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "ui-reports", ".uier-tmp", "reference-ztoccui", "reference-official-framework", "vendor"]);
 // 页面文件才决定「这是不是一个页面项目」；只扫 css 时不判技术栈
 const PAGE_EXTS = new Set([".html", ".htm"]);
+// 无 HTML 的源码目录（.jsx/.tsx）靠依赖认出是页面项目
+const JSX_EXTS = new Set([".jsx", ".tsx"]);
+const FRAMEWORK_DEPS = ["vue", "react", "svelte", "@angular/core", "element-plus", "antd"];
 const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap", "layui"];
 
 /* ── 判据表 ─────────────────────────────────────────────────────── */
@@ -202,7 +207,7 @@ async function collect(target, acc = []) {
   const s = await lstat(target);
   if (s.isSymbolicLink()) abort(`${target} 是符号链接，不跟随到目标`);
   if (s.isFile()) {
-    if (EXTS.has(extname(target)) || isPkgJson(target)) acc.push(target);
+    if ((EXTS.has(extname(target)) && !MINIFIED.test(basename(target))) || isPkgJson(target)) acc.push(target);
     return acc;
   }
   if (!s.isDirectory()) return acc; // FIFO / socket 之类，不读
@@ -211,7 +216,7 @@ async function collect(target, acc = []) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
       await collect(join(target, entry.name), acc);
-    } else if (entry.isFile() && EXTS.has(extname(entry.name))) {
+    } else if (entry.isFile() && EXTS.has(extname(entry.name)) && !MINIFIED.test(entry.name)) {
       // isFile() 挡掉命名管道等非普通文件，否则 readFile 会一直等
       acc.push(join(target, entry.name));
     }
@@ -221,36 +226,41 @@ async function collect(target, acc = []) {
 
 /* ── 技术栈判定 ─────────────────────────────────────────────────── */
 
-/** 依赖名集合：目标根上的 package.json 优先；没有才往上找最近的一个（最多 6 层，遇 .git 停），只读依赖不扫它。 */
-async function stackDeps(target) {
+/** 最近的 package.json：目标根上有就用，没有往上找（最多 6 层，遇 .git 停）。返回路径、原文与依赖名集合。 */
+async function nearestPkg(target) {
   const isFile = await lstat(target).then((s) => s.isFile()).catch(() => false);
   let dir = isFile ? dirname(target) : target;
   for (let depth = 0; depth < 6; depth++) {
     const pkg = join(dir, "package.json");
     if (await lstat(pkg).then((s) => s.isFile() && !s.isSymbolicLink()).catch(() => false)) {
       const text = await readFile(pkg, "utf8").catch(() => null);
-      if (!text) return new Set();
+      if (text === null) return null;
+      const deps = new Set();
       try {
         const json = JSON.parse(text.replace(/^\uFEFF/, ""));
-        return new Set(["dependencies", "devDependencies", "peerDependencies"].flatMap((k) => Object.keys(json[k] || {})));
+        for (const k of ["dependencies", "devDependencies", "peerDependencies"]) {
+          for (const n of Object.keys(json[k] || {})) deps.add(n);
+        }
       } catch {
-        return new Set(); // 读不到依赖就不判栈，避免拿半个项目误报
+        // 读不成合法 JSON 就不判栈，避免拿半个项目误报；文件本身仍按包扫描处理
       }
+      return { path: pkg, text, deps };
     }
-    if (await lstat(join(dir, ".git")).then(() => true).catch(() => false)) return new Set();
+    if (await lstat(join(dir, ".git")).then(() => true).catch(() => false)) break;
     const up = dirname(dir);
     if (up === dir) break;
     dir = up;
   }
-  return new Set();
+  return null;
 }
 
 /** 技术栈一致性：每次扫描最多报一条，挂在第一个页面文件上。 */
 function stackFinding(deps, files, texts) {
   const pages = files.filter((f) => PAGE_EXTS.has(extname(f)));
   const vues = files.filter((f) => extname(f) === ".vue");
-  // 只扫了 css 之类，看不出是不是页面项目，不判
-  if (!pages.length && !vues.length) return null;
+  const jsxs = files.filter((f) => JSX_EXTS.has(extname(f)));
+  // 只扫了 css 之类看不出来，不判；没有 HTML 的 .tsx 源码目录靠依赖认定为页面项目
+  if (!pages.length && !vues.length && !(jsxs.length && FRAMEWORK_DEPS.some((n) => deps.has(n)))) return null;
   const pageTexts = pages.map((f) => texts.get(f) || "");
   const styleTexts = files.filter((f) => [".css", ".scss", ".less", ".sass", ".vue"].includes(extname(f))).map((f) => texts.get(f) || "");
   const hasVue =
@@ -265,10 +275,7 @@ function stackFinding(deps, files, texts) {
   const hasUni =
     ["@dcloudio/uni-app", "@dcloudio/uni-ui", "uni-ui"].some((n) => deps.has(n)) ||
     pageTexts.some((t) => /@dcloudio|uni-app|uni-ui/.test(t));
-  const other =
-    OTHER_STACKS.find((n) => deps.has(n)) ||
-    (files.some((f) => [".jsx", ".tsx"].includes(extname(f))) ? "React" : "") ||
-    (files.some((f) => extname(f) === ".svelte") ? "Svelte" : "");
+  const other = OTHER_STACKS.find((n) => deps.has(n)) || (jsxs.length ? "React" : "") || (files.some((f) => extname(f) === ".svelte") ? "Svelte" : "");
 
   const desktop = "ZTOCC 桌面端标准栈是 Vue 3 + Element Plus，小程序与手机端 H5 是 uni-app + uni-ui；请确认是否迁移";
   let message = null;
@@ -277,7 +284,7 @@ function stackFinding(deps, files, texts) {
   else if (hasVue && !hasEl && !hasUni) message = "用了 Vue 但没有 Element Plus。桌面端组件库应为 Element Plus（客户门户 el-table-v2），小程序用 uni-ui";
   if (!message) return null;
   return {
-    file: relative(process.cwd(), pages[0] || vues[0] || files[0]),
+    file: relative(process.cwd(), pages[0] || vues[0] || jsxs[0] || files[0]),
     line: 1,
     rule: "stack-mismatch",
     level: "⚠️",
@@ -285,6 +292,29 @@ function stackFinding(deps, files, texts) {
     message,
     snippet: "",
   };
+}
+
+/** 组件库依赖逐行报；JSON 不合法时抛出，由调用方决定是中断还是跳过 */
+function foreignFindings(file, text) {
+  const pkg = JSON.parse(text.replace(/^\uFEFF/, ""));
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
+    for (const name of Object.keys(pkg[section] || {})) {
+      if (!FOREIGN_UI.has(name)) continue;
+      const at = Math.max(0, lines.findIndex((l) => l.includes(`"${name}"`)));
+      out.push({
+        file: relative(process.cwd(), file),
+        line: at + 1,
+        rule: "foreign-ui-lib",
+        level: "⚠️",
+        title: "依赖了非 ZTOCC 组件库",
+        message: `依赖了 ${name}：ZTOCC 桌面端只用 Element Plus（鲸天 / 官网）或 el-table-v2（客户门户），小程序只用 uni-ui；确认后换成本端组件`,
+        snippet: lines[at].trim().slice(0, 140),
+      });
+    }
+  }
+  return out;
 }
 
 /* ── 主流程 ─────────────────────────────────────────────────────── */
@@ -411,40 +441,62 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
 }
 
 // package.json 不是样式表，按依赖段解析，一行一条
+const scannedPkgs = new Set(); // 已按包扫过的路径，避免依赖判定再报一遍
 for (const file of files.filter(isPkgJson)) {
   const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
   scanned++;
-  let pkg;
   try {
-    pkg = JSON.parse(text.replace(/^\uFEFF/, ""));
+    findings.push(...foreignFindings(file, text));
   } catch (err) {
     abort(`${file} 不是合法 JSON（${err.message}），本次未完成扫描`);
   }
-  const lines = text.split(/\r?\n/);
-  for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
-    for (const name of Object.keys(pkg[section] || {})) {
-      if (!FOREIGN_UI.has(name)) continue;
-      const at = Math.max(0, lines.findIndex((l) => l.includes(`"${name}"`)));
-      findings.push({
-        file: relative(process.cwd(), file),
-        line: at + 1,
-        rule: "foreign-ui-lib",
-        level: "⚠️",
-        title: "依赖了非 ZTOCC 组件库",
-        message: `依赖了 ${name}：ZTOCC 桌面端只用 Element Plus（鲸天 / 官网）或 el-table-v2（客户门户），小程序只用 uni-ui；确认后换成本端组件`,
-        snippet: lines[at].trim().slice(0, 140),
-      });
-    }
+  scannedPkgs.add(resolve(file));
+}
+
+// 技术栈与组件库依赖都取最近的 package.json；目标是子目录时，根上的那份不在 files 里也能判
+const near = await nearestPkg(target);
+if (near && !scannedPkgs.has(resolve(near.path))) {
+  try {
+    findings.push(...foreignFindings(near.path, near.text));
+  } catch {
+    // 不在扫描范围内的 package.json 读不成 JSON 就跳过，不因此中断扫描
   }
 }
 
 // 技术栈只看依赖与页面文件，一次扫描最多一条
-const stack = stackFinding(await stackDeps(target), files.filter((f) => !isPkgJson(f)), texts);
+const stack = stackFinding(near ? near.deps : new Set(), files.filter((f) => !isPkgJson(f)), texts);
 if (stack) findings.push(stack);
+
+/* ── 汇总与封顶 ─────────────────────────────────────────────────── */
+
+const CAP_PER_RULE = 40;
+const TEXT_SAMPLE = 10;
+const UNCAPPED_RULES = new Set(["stack-mismatch", "foreign-ui-lib"]);
+
+const byRule = new Map();
+for (const f of findings) {
+  const e = byRule.get(f.rule) || { level: f.level, title: f.title, count: 0 };
+  e.count++;
+  byRule.set(f.rule, e);
+}
+
+// 单规则最多留 CAP 条；技术栈与组件库依赖是结论型条目，不能被截断
+const shown = [];
+const kept = new Map();
+for (const f of findings) {
+  if (UNCAPPED_RULES.has(f.rule)) {
+    shown.push(f);
+    continue;
+  }
+  const n = (kept.get(f.rule) || 0) + 1;
+  kept.set(f.rule, n);
+  if (n <= CAP_PER_RULE) shown.push(f);
+}
+const summary = { total: findings.length, shown: shown.length, truncated: shown.length < findings.length, byRule: Object.fromEntries(byRule) };
 
 /* ── 报告 ───────────────────────────────────────────────────────── */
 if (jsonOut) {
-  console.log(JSON.stringify({ scanned, total: findings.length, findings }, null, 2));
+  console.log(JSON.stringify({ scanned, total: findings.length, findings: shown, summary }, null, 2));
 } else {
   const byLevel = { "🚫": [], "⚠️": [] };
   for (const f of findings) (byLevel[f.level] ||= []).push(f);
@@ -463,11 +515,14 @@ if (jsonOut) {
       grouped.get(f.rule).push(f);
     }
     for (const [rule, items] of grouped) {
-      console.log(`\n  [${rule}] ${items[0].title} — ${items[0].message}`);
-      for (const it of items.slice(0, 12)) {
+      console.log(`\n  [${rule}] ${items.length} 条 — ${items[0].title}`);
+      console.log(`    ${items[0].message}`);
+      for (const it of items.slice(0, TEXT_SAMPLE)) {
         console.log(`    ${it.file}:${it.line}  ${it.snippet}`);
       }
-      if (items.length > 12) console.log(`    …还有 ${items.length - 12} 处`);
+      const cut = UNCAPPED_RULES.has(rule) ? 0 : Math.max(0, items.length - CAP_PER_RULE);
+      if (cut > 0) console.log(`    …共 ${items.length} 条，仅列前 ${TEXT_SAMPLE} 条；超出单规则上限还有 ${cut} 条未收录`);
+      else if (items.length > TEXT_SAMPLE) console.log(`    …还有 ${items.length - TEXT_SAMPLE} 条`);
     }
     console.log("");
   }
