@@ -124,6 +124,21 @@ class ManifestTests(unittest.TestCase):
             self.assertIn('skills/ztocc-design', prompt)
             self.assertIn('check.mjs', prompt, f'{agent} 提示词没有检查器路径')
 
+    def test_stack_rule_ships(self):
+        # 技术栈是硬规定：不是 Vue 3 + Element Plus / uni-app + uni-ui 就单列提醒并问要不要迁。
+        bundle = bundle_text()
+        for item in ('技术栈是硬规定', 'Vue 3 + Element Plus', 'uni-app + uni-ui',
+                     '要不要迁到 Vue 3 + Element Plus', '手机端 H5'):
+            self.assertIn(item, bundle, f'速查缺少技术栈规则 {item}')
+        for agent in ('uier', 'cher'):
+            self.assertIn('技术栈不符合', latest(agent)['prompt'], f'{agent} 提示词没有技术栈不符合')
+
+    def test_report_is_written_to_disk(self):
+        for agent in ('uier', 'cher'):
+            prompt = latest(agent)['prompt']
+            for item in ('ui-reports/', 'report.json', 'report.mjs', 'report.html', '!.gitignore'):
+                self.assertIn(item, prompt, f'{agent} 提示词缺少落盘说明 {item}')
+
     def test_display_names(self):
         self.assertEqual(latest('cher')['displayName'], 'cher')
         self.assertEqual(latest('uier')['displayName'], 'uier')

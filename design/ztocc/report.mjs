@@ -1,0 +1,486 @@
+#!/usr/bin/env node
+/**
+ * pmskill-report：把 agent 写的 report.json 渲染成 report.html（产品经理看）和 report.md（研发贴 PR）。
+ *
+ * 用法：node report.mjs <report.json 路径> [--out <目录>]
+ *      不给 --out 时输出到 json 所在目录；成功把两个路径打到 stdout。
+ * 退出码：0 成功；2 输入不合法（stderr 说明原因，不写任何文件）。
+ *
+ * 报告页样式按 ZTOCC 后台规范（DESIGN.md），生成结果应能通过 check.mjs 且无 🚫。
+ */
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const SEVERITIES = ["严重", "高", "中", "低"];
+const KIND_LIST = ["ui-check", "ui-impl", "code-review"];
+// 截图只认自己那一层的 shots/：挡掉 ../ 与 file:/// 一类越界路径
+const SHOT_RE = /^shots\/[A-Za-z0-9_.@-]+\.(png|jpe?g|webp)$/i;
+// shortcut: 正文照抄 #409EFF 这类被 check.mjs 禁止的字面色值时，扫生成页也会命中；报告放在被检查项目的 ui-reports/ 下，check.mjs 跳过该目录。
+const SEV_BADGE = { 严重: "b-s0", 高: "b-s1", 中: "b-s2", 低: "b-s3" };
+const SEV_NUM = { 严重: "n-s0", 高: "n-s1", 中: "n-s2", 低: "n-s3" };
+
+const STYLE = `
+*{box-sizing:border-box}
+body{margin:0;background:#F3F9FE;color:#303133;font:14px/22px -apple-system,"PingFang SC","Microsoft YaHei",Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+header{background:#00263C;color:#FFFFFF}
+header .wrap{padding-top:24px;padding-bottom:24px}
+header h1{margin:0 0 8px;font-size:20px;line-height:28px;font-weight:600}
+.meta{margin:0;font-size:12px;line-height:20px;opacity:.82}
+main.wrap{padding-top:24px;padding-bottom:40px}
+section{background:#FFFFFF;border:1px solid #EBEEF5;border-radius:8px;padding:16px 20px;margin-bottom:16px}
+section.bare{background:none;border:0;border-radius:0;padding:0}
+section h2{margin:0 0 12px;font-size:16px;line-height:24px;font-weight:600;color:#303133}
+.alert{background:#F00000;border:1px solid #F00000;color:#FFFFFF;border-radius:8px;padding:16px 20px;margin-bottom:16px}
+.alert h2{color:#FFFFFF;margin:0 0 12px}
+.alert dl{margin:0;display:grid;grid-template-columns:96px 1fr;gap:4px 12px;font-size:14px;line-height:22px}
+.alert dt{opacity:.82}
+.alert dd{margin:0}
+.counts{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.count{background:#FFFFFF;border:1px solid #EBEEF5;border-radius:8px;padding:12px 16px}
+.count b{display:block;font-size:20px;line-height:28px;font-weight:600;color:#303133}
+.count span{font-size:12px;line-height:20px;color:#909399}
+.count .n-s0,.count .n-s1{color:#F00000}
+.count .n-s2{color:#FF7300}
+.count .n-s3{color:#909399}
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#FFFFFF;border:1px solid #EBEEF5;border-radius:8px;padding:12px 16px;margin-bottom:16px}
+.filters .flabel{font-size:12px;line-height:20px;color:#909399;margin-right:4px}
+.filters button{font:inherit;font-size:12px;line-height:20px;color:#606266;background:#FFFFFF;border:1px solid #EBEEF5;border-radius:4px;padding:4px 12px;cursor:pointer}
+.filters button.on{color:#FFFFFF;background:#00BEBE;border-color:#00BEBE}
+.finding{background:#FFFFFF;border:1px solid #EBEEF5;border-radius:8px;padding:16px 20px;margin-bottom:12px}
+.finding[hidden]{display:none}
+.fhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;line-height:20px}
+.fid{font-weight:600;color:#303133}
+.badge{border:1px solid #909399;border-radius:4px;padding:0 8px;color:#909399}
+.b-s0,.b-s1{color:#F00000;border-color:#F00000}
+.b-s2{color:#FF7300;border-color:#FF7300}
+.b-s3{color:#909399;border-color:#909399}
+.ftype{color:#606266}
+.fsrc{color:#909399}
+.ftitle{margin:8px 0 0;font-size:16px;line-height:24px;font-weight:600;color:#303133}
+.frows{display:grid;grid-template-columns:56px 1fr;gap:4px 12px;margin:12px 0 0;font-size:14px;line-height:22px}
+.frows dt{color:#909399}
+.frows dd{margin:0;color:#303133;white-space:pre-wrap;overflow-wrap:anywhere}
+.shots{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.shots a{display:block;border:1px solid #EBEEF5;border-radius:4px;overflow:hidden}
+.shots img{display:block;width:160px;height:auto}
+.table{width:100%;border-collapse:collapse;font-size:13px;line-height:22px}
+.table th,.table td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid #EBEEF5}
+.table th{color:#606266;font-weight:600;background:#F3F9FE}
+.table tr:last-child td{border-bottom:0}
+ul.plain{margin:0;padding-left:20px;font-size:14px;line-height:22px}
+ul.plain li{margin-bottom:4px}
+.empty{margin:0;color:#909399}
+footer{color:#909399;font-size:12px;line-height:20px;text-align:center;padding:8px 0 0}
+@media (max-width:760px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.alert dl{grid-template-columns:1fr}.frows{grid-template-columns:1fr}}
+`;
+
+const SCRIPT = `
+  var state = { sev: "全部", type: "全部" };
+  function apply() {
+    var cards = document.querySelectorAll(".finding");
+    for (var i = 0; i < cards.length; i++) {
+      var el = cards[i];
+      var hit = (state.sev === "全部" || el.getAttribute("data-sev") === state.sev)
+        && (state.type === "全部" || el.getAttribute("data-type") === state.type);
+      el.hidden = !hit;
+    }
+    var btns = document.querySelectorAll(".filters button");
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].className = state[btns[j].getAttribute("data-group")] === btns[j].getAttribute("data-value") ? "on" : "";
+    }
+  }
+  var buttons = document.querySelectorAll(".filters button");
+  for (var k = 0; k < buttons.length; k++) {
+    buttons[k].addEventListener("click", function () {
+      state[this.getAttribute("data-group")] = this.getAttribute("data-value");
+      apply();
+    });
+  }
+`;
+
+function fail(message) {
+  console.error(`report.mjs: ${message}`);
+  process.exit(2);
+}
+
+function text(value) {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
+function esc(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function strings(value) {
+  return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
+}
+
+function shot_path(path) {
+  return SHOT_RE.test(path);
+}
+
+function finding_of(raw, index) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail(`findings[${index}] 必须是对象`);
+  if (!SEVERITIES.includes(raw.severity))
+    fail(`findings[${index}].severity 必须是 ${SEVERITIES.join("、")} 之一，实际是 ${JSON.stringify(raw.severity)}`);
+  const type = text(raw.type);
+  if (!type.trim()) fail(`findings[${index}].type 必须是非空字符串`);
+  const title = text(raw.title);
+  if (!title.trim()) fail(`findings[${index}].title 必须是非空字符串`);
+  return {
+    id: text(raw.id) || `F${index + 1}`,
+    severity: raw.severity,
+    type,
+    title,
+    where: text(raw.where),
+    what: text(raw.what),
+    evidence: text(raw.evidence),
+    fix: text(raw.fix),
+    source: text(raw.source),
+    shots: strings(raw.shots).filter(shot_path),
+  };
+}
+
+function records(value, keys) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === "object" && !Array.isArray(item))
+    .map((item) => Object.fromEntries(keys.map((key) => [key, text(item[key])])));
+}
+
+function mismatch_of(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const out = { is: text(value.is), standard: text(value.standard), scope: text(value.scope), question: text(value.question) };
+  return out.is || out.standard || out.scope || out.question ? out : null;
+}
+
+function parse_args(argv) {
+  const rest = [];
+  let out = "";
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === "--out") {
+      const value = argv[i + 1];
+      if (!value || value.startsWith("--")) fail("--out 后面要跟一个输出目录");
+      out = value;
+      i += 1;
+      continue;
+    }
+    rest.push(argv[i]);
+  }
+  if (rest.length !== 1) fail("用法：node report.mjs <report.json 路径> [--out <目录>]");
+  const input = resolve(rest[0]);
+  return { input, out: out ? resolve(out) : dirname(input) };
+}
+
+function read_json(file) {
+  let raw;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch (error) {
+    fail(`读不到 ${file}（${error.code || error.message}）`);
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    fail(`${file} 不是合法 JSON：${error.message}`);
+  }
+}
+
+function normalize(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) fail("report.json 的最外层必须是 JSON 对象");
+  if (data.schema !== 1) fail(`schema 必须是 1，实际是 ${JSON.stringify(data.schema)}`);
+  if (!KIND_LIST.includes(text(data.kind))) fail(`kind 必须是 ${KIND_LIST.join("、")} 之一，实际是 ${JSON.stringify(data.kind)}`);
+  const title = text(data.title).trim();
+  if (!title) fail("title 必须是非空字符串");
+  if (!Array.isArray(data.findings)) fail("findings 必须是数组（没有问题时写空数组）");
+  return {
+    kind: text(data.kind),
+    title,
+    findings: data.findings.map(finding_of),
+    agent: text(data.agent),
+    agentVersion: text(data.agentVersion),
+    project: text(data.project),
+    target: text(data.target),
+    end: text(data.end),
+    mode: text(data.mode),
+    startedAt: text(data.startedAt),
+    viewports: strings(data.viewports),
+    dataSource: text(data.dataSource),
+    environment: text(data.environment),
+    stackMismatch: mismatch_of(data.stackMismatch),
+    checks: records(data.checks, ["command", "exit", "result"]),
+    passed: strings(data.passed),
+    specGaps: records(data.specGaps, ["where", "question", "missing", "who"]),
+    unverified: records(data.unverified, ["item", "reason"]),
+    excluded: records(data.excluded, ["suspicion", "reason"]),
+    changes: records(data.changes, ["file", "what"]),
+    next: strings(data.next),
+  };
+}
+
+function now_text() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function meta_line(r) {
+  const items = [];
+  const add = (label, value) => {
+    if (value) items.push(`${label}：${esc(value)}`);
+  };
+  add("项目", r.project);
+  add("对象", r.target);
+  add("所属端", r.end);
+  add("模式", r.mode);
+  add("视口", r.viewports.join("、"));
+  add("数据来源", r.dataSource);
+  add("环境", r.environment);
+  add("开始时间", r.startedAt);
+  add("agent", [r.agent, r.agentVersion].filter(Boolean).join(" "));
+  return items.join(" · ");
+}
+
+function alert_html(m) {
+  const rows = [
+    ["现在是什么", m.is],
+    ["标准是什么", m.standard],
+    ["范围", m.scope],
+    ["要问用户", m.question],
+  ];
+  const dl = rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value || "—")}</dd>`).join("");
+  return `<section class="alert"><h2>技术栈不符合</h2><dl>${dl}</dl></section>`;
+}
+
+function counts_html(r) {
+  const count = (severity) => r.findings.filter((f) => f.severity === severity).length;
+  const cards = [
+    ["严重", count("严重"), SEV_NUM["严重"]],
+    ["高", count("高"), SEV_NUM["高"]],
+    ["中", count("中"), SEV_NUM["中"]],
+    ["低", count("低"), SEV_NUM["低"]],
+    ["通过", r.passed.length, ""],
+    ["规格缺口", r.specGaps.length, ""],
+    ["未验证", r.unverified.length, ""],
+  ];
+  const body = cards
+    .map(([label, value, cls]) => `<div class="count"><b${cls ? ` class="${cls}"` : ""}>${value}</b><span>${esc(label)}</span></div>`)
+    .join("");
+  return `<div class="counts">${body}</div>`;
+}
+
+function filters_html(r) {
+  const group = (name, label, values) => {
+    const buttons = values
+      .map((value) => `<button data-group="${name}" data-value="${esc(value)}"${value === "全部" ? ' class="on"' : ""}>${esc(value)}</button>`)
+      .join("");
+    return `<span class="flabel">${esc(label)}</span>${buttons}`;
+  };
+  const types = [...new Set(r.findings.map((f) => f.type))];
+  return `<div class="filters">${group("sev", "严重度", ["全部", ...SEVERITIES])}${group("type", "类型", ["全部", ...types])}</div>`;
+}
+
+function section_html(title, inner) {
+  return `<section><h2>${esc(title)}</h2>${inner}</section>`;
+}
+
+function table_html(head, rows) {
+  const th = head.map((cell) => `<th>${esc(cell)}</th>`).join("");
+  const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
+  return `<table class="table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function list_html(items) {
+  return `<ul class="plain">${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`;
+}
+
+function finding_html(f) {
+  const rows = [
+    ["位置", f.where],
+    ["现象", f.what],
+    ["证据", f.evidence],
+    ["改成", f.fix],
+  ];
+  const dl = rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value || "—")}</dd>`).join("");
+  const shots = f.shots
+    .map((shot, i) => `<a href="${esc(shot)}" target="_blank" rel="noreferrer"><img src="${esc(shot)}" alt="${esc(`${f.id} 截图 ${i + 1}`)}" loading="lazy"></a>`)
+    .join("");
+  const head =
+    `<div class="fhead"><span class="fid">${esc(f.id)}</span>` +
+    `<span class="badge ${SEV_BADGE[f.severity]}">${esc(f.severity)}</span>` +
+    `<span class="ftype">${esc(f.type)}</span>` +
+    `<span class="fsrc">来源：${esc(f.source || "—")}</span></div>`;
+  const shotsHtml = shots ? `<div class="shots">${shots}</div>` : "";
+  return `<article class="finding" data-id="${esc(f.id)}" data-sev="${esc(f.severity)}" data-type="${esc(f.type)}">${head}<h3 class="ftitle">${esc(f.title)}</h3><dl class="frows">${dl}</dl>${shotsHtml}</article>`;
+}
+
+function render_html(r) {
+  const main = [];
+  if (r.stackMismatch) main.push(alert_html(r.stackMismatch));
+  main.push(counts_html(r));
+  const findings = r.findings.length ? r.findings.map(finding_html).join("") : '<p class="empty">没有发现问题。</p>';
+  main.push(`<section class="bare"><h2>问题</h2>${filters_html(r)}${findings}</section>`);
+  if (r.changes.length) main.push(section_html("改动", table_html(["文件", "改了什么"], r.changes.map((c) => [c.file || "—", c.what || "—"]))));
+  if (r.passed.length) main.push(section_html("通过", list_html(r.passed)));
+  if (r.specGaps.length)
+    main.push(section_html("规格缺口", table_html(["位置", "要问什么", "缺什么", "该谁定"], r.specGaps.map((g) => [g.where || "—", g.question || "—", g.missing || "—", g.who || "—"]))));
+  if (r.unverified.length) main.push(section_html("未验证", list_html(r.unverified.map((u) => `${u.item || "—"}：${u.reason || "—"}`))));
+  if (r.excluded.length) main.push(section_html("已排除", list_html(r.excluded.map((x) => `${x.suspicion || "—"}：${x.reason || "—"}`))));
+  if (r.checks.length)
+    main.push(section_html("静态校验", table_html(["命令", "退出码", "结果"], r.checks.map((c) => [c.command || "—", c.exit || "—", c.result || "—"]))));
+  if (r.next.length) main.push(section_html("后续建议", list_html(r.next)));
+  const who = r.agent ? `由 pmskill 的 ${esc([r.agent, r.agentVersion].filter(Boolean).join(" "))} 生成` : "由 pmskill 生成";
+  main.push(`<footer>${who} · ${esc(now_text())}</footer>`);
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="pmskill-report">
+<title>${esc(r.title)}</title>
+<style>${STYLE}</style>
+</head>
+<body>
+<header><div class="wrap"><h1>${esc(r.title)}</h1><p class="meta">${meta_line(r)}</p></div></header>
+<main class="wrap">
+${main.join("\n")}
+</main>
+<script>${SCRIPT}</script>
+</body>
+</html>
+`;
+}
+
+function md_cell(value) {
+  return String(value).replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
+}
+
+function md_finding(f) {
+  const out = [`### ${f.id} ${f.severity} · ${f.type} · ${f.title}`, ""];
+  out.push(`- 位置：${md_cell(f.where || "—")}`);
+  out.push(`- 现象：${md_cell(f.what || "—")}`);
+  out.push(`- 证据：${md_cell(f.evidence || "—")}`);
+  out.push(`- 改成：${md_cell(f.fix || "—")}`);
+  out.push(`- 来源：${md_cell(f.source || "—")}`);
+  if (f.shots.length) {
+    out.push("");
+    for (const shot of f.shots) out.push(`![${f.id}](${shot})`);
+  }
+  out.push("");
+  return out;
+}
+
+function render_md(r) {
+  const out = [`# ${r.title}`, ""];
+  const meta = [
+    ["项目", r.project],
+    ["对象", r.target],
+    ["所属端", r.end],
+    ["模式", r.mode],
+    ["视口", r.viewports.join("、")],
+    ["数据来源", r.dataSource],
+    ["环境", r.environment],
+    ["开始时间", r.startedAt],
+    ["agent", [r.agent, r.agentVersion].filter(Boolean).join(" ")],
+  ].filter(([, value]) => value);
+  for (const [label, value] of meta) out.push(`- ${label}：${md_cell(value)}`);
+  if (meta.length) out.push("");
+  if (r.stackMismatch) {
+    const m = r.stackMismatch;
+    out.push("> **技术栈不符合**");
+    out.push(`> 现在是什么：${md_cell(m.is || "—")}`);
+    out.push(`> 标准是什么：${md_cell(m.standard || "—")}`);
+    out.push(`> 范围：${md_cell(m.scope || "—")}`);
+    out.push(`> 要问用户：${md_cell(m.question || "—")}`);
+    out.push("");
+  }
+  const count = (severity) => r.findings.filter((f) => f.severity === severity).length;
+  out.push("| 严重 | 高 | 中 | 低 | 通过 | 规格缺口 | 未验证 |");
+  out.push("| --- | --- | --- | --- | --- | --- | --- |");
+  out.push(`| ${count("严重")} | ${count("高")} | ${count("中")} | ${count("低")} | ${r.passed.length} | ${r.specGaps.length} | ${r.unverified.length} |`);
+  out.push("");
+  out.push("## 问题");
+  out.push("");
+  if (r.findings.length) for (const f of r.findings) out.push(...md_finding(f));
+  else out.push("没有发现问题。", "");
+  if (r.changes.length) {
+    out.push("## 改动", "");
+    out.push("| 文件 | 改了什么 |", "| --- | --- |");
+    for (const c of r.changes) out.push(`| ${md_cell(c.file || "—")} | ${md_cell(c.what || "—")} |`);
+    out.push("");
+  }
+  if (r.passed.length) {
+    out.push("## 通过", "");
+    for (const item of r.passed) out.push(`- ${md_cell(item)}`);
+    out.push("");
+  }
+  if (r.specGaps.length) {
+    out.push("## 规格缺口", "");
+    out.push("| 位置 | 要问什么 | 缺什么 | 该谁定 |", "| --- | --- | --- | --- |");
+    for (const g of r.specGaps) out.push(`| ${md_cell(g.where || "—")} | ${md_cell(g.question || "—")} | ${md_cell(g.missing || "—")} | ${md_cell(g.who || "—")} |`);
+    out.push("");
+  }
+  if (r.unverified.length) {
+    out.push("## 未验证", "");
+    for (const u of r.unverified) out.push(`- ${md_cell(u.item || "—")}：${md_cell(u.reason || "—")}`);
+    out.push("");
+  }
+  if (r.excluded.length) {
+    out.push("## 已排除", "");
+    for (const x of r.excluded) out.push(`- ${md_cell(x.suspicion || "—")}：${md_cell(x.reason || "—")}`);
+    out.push("");
+  }
+  if (r.checks.length) {
+    out.push("## 静态校验", "");
+    out.push("| 命令 | 退出码 | 结果 |", "| --- | --- | --- |");
+    for (const c of r.checks) out.push(`| ${md_cell(c.command || "—")} | ${md_cell(c.exit || "—")} | ${md_cell(c.result || "—")} |`);
+    out.push("");
+  }
+  if (r.next.length) {
+    out.push("## 后续建议", "");
+    for (const item of r.next) out.push(`- ${md_cell(item)}`);
+    out.push("");
+  }
+  const who = r.agent ? `由 pmskill 的 ${[r.agent, r.agentVersion].filter(Boolean).join(" ")} 生成` : "由 pmskill 生成";
+  out.push("---", "", `${who} · ${now_text()}`, "");
+  return out.join("\n");
+}
+
+function self_check(html, r) {
+  if (!html.includes(esc(r.title))) fail("生成的 html 里找不到标题，已中止");
+  for (const f of r.findings) {
+    if (!html.includes(`data-id="${esc(f.id)}"`)) fail(`生成的 html 里找不到问题 ${f.id}，已中止`);
+  }
+}
+
+function write_pair(dir, html, md) {
+  const htmlPath = join(dir, "report.html");
+  const mdPath = join(dir, "report.md");
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(htmlPath, html);
+    writeFileSync(mdPath, md);
+  } catch (error) {
+    fail(`写文件失败（${dir}）：${error.message}`);
+  }
+  return [htmlPath, mdPath];
+}
+
+function main() {
+  const { input, out } = parse_args(process.argv.slice(2));
+  const report = normalize(read_json(input));
+  const html = render_html(report);
+  self_check(html, report);
+  for (const file of write_pair(out, html, render_md(report))) console.log(file);
+}
+
+main();

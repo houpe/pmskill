@@ -11,7 +11,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.2.0` · `uier 1.2.1`
+当前版本：`cher 1.3.0` · `uier 1.3.0`
 
 ---
 
@@ -28,10 +28,11 @@
 | 改页面的按钮、表格、筛选 | 用 uier 改【页面名】的【区域】，【要什么效果】 | 改代码 → 浏览器自检 → 交报告 |
 | 验收研发刚改完的页面 | 用 uier 校验【页面名】 | 打开真实页面量布局、走交互 → 交报告 |
 | 合并前查问题 | 用 cher 审这次改动 | 审代码和 UI 逻辑 → 列缺陷和建议 |
+| 拿到能打开的报告 | 不用说，每次都自动生成 | 在项目根目录 `ui-reports/` 生成 `report.html`，双击就能看 |
 
 **不需要懂：** Git、分支、提交、命令行。**只要说清：** 哪个页面、哪块区域、要什么效果。说不清区域时，直接描述你看到的样子，例如「列表上方那排搜索框」。
 
-**规范底线（从严）：**组件只用中通这套（鲸天 / 官网用 Element Plus，客户门户用 `el-table-v2`，小程序用 uni-ui），logo 用官方文件，青色只有淡青 `#00BEBE` 和深青 `#00263C`。和所属端不一样就报，并写明应改成什么。
+**规范底线（从严）：**组件只用中通这套（鲸天 / 官网用 Element Plus，客户门户用 `el-table-v2`，小程序用 uni-ui），logo 用官方文件，青色只有淡青 `#00BEBE` 和深青 `#00263C`。和所属端不一样就报，并写明应改成什么。技术栈也是硬规定：桌面端必须 Vue 3 + Element Plus，小程序和手机端 H5 必须 uni-app + uni-ui；不是的话，报告最上面会单列【技术栈不符合】并问你要不要迁。
 
 ### 1. 改界面
 
@@ -89,6 +90,12 @@
 ### 拿到结果后怎么验收
 
 AI 交的是「初稿 + 证据」，产品经理做终审。
+
+报告都落在被检查项目根目录的 `ui-reports/<时间-对象>/` 里：`report.html` 双击就能看（带截图、可按严重度和类型筛选），`report.md` 给研发贴 PR，`report.json` 给程序读。这个目录自带 `.gitignore`，不会进 git。
+
+**先看报告：**
+
+- [ ] 打开 `ui-reports/` 里最新的 `report.html`，先看高的，再看最上面的【技术栈不符合】
 
 **`uier` 改完界面后：**
 
@@ -171,7 +178,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.2.0.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.0.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -325,7 +332,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.2.0.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.3.0.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -359,7 +366,7 @@ coverage_rate
 
 ### 它会怎么做
 
-1. **看栈**：`package.json`、目录结构、已有组件。组件只用本端这套：Vue + Element Plus 用 `el-table`、`el-pagination`、`el-icon`；手写 HTML/JS 保留现有类名和数据逻辑。
+1. **看栈**：`package.json`、目录结构、已有组件。组件只用本端这套：Vue + Element Plus 用 `el-table`、`el-pagination`、`el-icon`；页面不是 Vue 3 + Element Plus（小程序不是 uni-app + uni-ui）时先问清要不要迁，你说不迁才保留现有类名和数据逻辑。
 2. **看缺口**：页面有没有表格、分页、图标、弹窗、工具条；缺什么补什么，不只覆盖颜色。
 3. **按配方落**：表格、分页、图标、弹窗按[实现配方](design/ztocc/recipes/)的结构写；不用「＋」「⋯」文字当图标，不用 CSS 假装分页。
 4. **改代码**：只改点名范围；组件优先复用项目已有实现。
@@ -369,12 +376,13 @@ coverage_rate
 
 ### 会校验哪些 ZTOCC 规范
 
+- **技术栈**：桌面端必须 Vue 3 + Element Plus（客户门户 `el-table-v2`），小程序与手机端 H5 必须 uni-app + uni-ui；不是就单列【技术栈不符合】并问要不要迁；
 - **颜色**：青色只有淡青 `#00BEBE`、深青 `#00263C` 两个（以后台为准），其余青和 Element 默认蓝都报；再看语义色、悬停/按下态；
 - **组件与 logo**：组件库必须是本端这套，logo 必须是所属端官方文件、按 180×40 显示；
 - **字号与排版**：正文、辅助文字、标题的字号和行高；
 - **间距与尺寸**：4px 标尺、圆角、控件高度、点击区；
 - **同端组件**：鲸天 `el-table` 的灰表头与 40px 行高，客户门户 `el-table-v2` 的白表头与 39px 样本，不能互判；
-- **小程序**：`rpx`、28rpx 正文、88rpx 主按钮、safe-area；
+- **小程序**（手机端 H5 参照）：`rpx`、28rpx 正文、88rpx 主按钮、safe-area；
 - **从严**：以上规则默认都判；只有你明说「这不是 ZTOCC 项目」时才只作参考。
 
 ### 自动判断后用哪套规范
@@ -502,7 +510,23 @@ node design/ztocc/check.mjs <改动的文件或目录> --json
 
 它只提供线索，不替代浏览器实测。
 
-`install.sh` 会把检查器随 `ztocc-design` 技能装到 `<配置目录>/opencode/skills/ztocc-design/check.mjs`，`uier` 和 `cher` 在任何项目里都能跑；目标是目录时会连根上的 `package.json` 一起扫，查出 Ant Design、Vant 这类非 ZTOCC 组件库依赖。
+`install.sh` 会把检查器随 `ztocc-design` 技能装到 `<配置目录>/opencode/skills/ztocc-design/check.mjs`，`uier` 和 `cher` 在任何项目里都能跑；目标是目录时会连根上的 `package.json` 一起扫，查出 Ant Design、Vant 这类非 ZTOCC 组件库依赖；项目里找不到 Vue 时报「技术栈不符合 ZTOCC 标准」。它跳过 `ui-reports/`、`.uier-tmp/` 和 `vendor/`。
+
+### 检查报告落在哪
+
+两个 agent 每次运行都会在**被检查项目**里留下报告，不只靠最后一句回复：
+
+```
+ui-reports/
+├── .gitignore                    # 两行：* 和 !.gitignore，报告不进 git
+└── 20261205-1240-订单查询页/
+    ├── report.html               # 给产品经理看：计数、筛选、每条的位置 / 现象 / 证据 / 改成、截图
+    ├── report.md                 # 给研发贴 PR
+    ├── report.json               # 结果数据
+    └── shots/                    # 留作证据的截图
+```
+
+agent 只写 `report.json`，再随安装带的 `design/ztocc/report.mjs` 渲染成 html 和 md，所以每次格式都一样。agent 最后的回复只有四样：报告路径、各严重度条数、最该先处理的 3 条、需要你决定的问题。
 
 ---
 
@@ -529,7 +553,7 @@ flowchart LR
   "manifest": {
     "id": "cher/cher",
     "agentName": "cher",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "model": { "source": "session" },
     "tools": ["read", "glob", "grep", "bash"],
     "prompt": "..."
@@ -543,7 +567,7 @@ flowchart LR
 
 - `cher` 不声明技能：判据全部内联，装到哪台机器都能跑；
 - `uier` 声明 `ui-ux-pro-max` 和 `impeccable`：它们带 CSV 或引擎，没法内联；
-- 安装 `uier` 时另生成 `ztocc-design`：它是 `uier` 的内部规则包，不是独立入口，也不会被加进 preset 权限；目录里同时放入 `check.mjs`、`AI-RULES.md` 和官方 logo（`brand/`）；
+- 安装 `uier` 时另生成 `ztocc-design`：它是 `uier` 的内部规则包，不是独立入口，也不会被加进 preset 权限；目录里同时放入 `check.mjs`、`report.mjs`、`AI-RULES.md` 和官方 logo（`brand/`）；
 - 同名自定义技能或符号链接会被跳过，**包已启用不等于设计技能已写入**。
 
 ### 安装脚本做了什么
@@ -570,7 +594,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.2.0`、`uier 1.2.1`。
+当前：`cher 1.3.0`、`uier 1.3.0`。
 
 ### 跑测试
 
@@ -619,14 +643,14 @@ pmskill/
 │   │   ├── 1.0.5.json           # 上一版
 │   │   ├── 1.0.6.json           # 上一版
 │   │   ├── 1.1.0.json           # 上一版
-│   │   └── 1.2.0.json            # 当前
+│   │   └── 1.3.0.json            # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.2.1.json            # 当前
+│       └── 1.3.0.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/

@@ -27,6 +27,7 @@ NODE = shutil.which("node")
 # 装进 ztocc-design/ 的配套文件：目标相对路径 → 仓库内相对 design/ztocc/ 的路径
 DESIGN_FILES = {
     "check.mjs": "check.mjs",
+    "report.mjs": "report.mjs",
     "AI-RULES.md": "AI-RULES.md",
     "brand/jt-logo.png": "assets/brand/jt-logo.png",
     "brand/jt-favicon.ico": "assets/brand/jt-favicon.ico",
@@ -430,9 +431,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.2.0", "uier": "1.2.1"})
-        self.assertEqual(self.installed_version("cher"), "1.2.0")
-        self.assertEqual(self.installed_version("uier"), "1.2.1")
+        self.assertEqual(LATEST, {"cher": "1.3.0", "uier": "1.3.0"})
+        self.assertEqual(self.installed_version("cher"), "1.3.0")
+        self.assertEqual(self.installed_version("uier"), "1.3.0")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):

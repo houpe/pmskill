@@ -94,6 +94,48 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, data['scanned'], [f['rule'] for f in data['findings']]), (0, 2, ['foreign-ui-lib']), proc.stdout)
 
+    def test_handwritten_html_reports_stack_mismatch(self):
+        # 手写 HTML 页面：ZTOCC 标准栈是 Vue 3 + Element Plus，需提醒是否迁移
+        self.write('index.html', '<div class="a"></div>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['level'], f['line']) for f in data['findings']], [('stack-mismatch', '⚠️', 1)], proc.stdout)
+        self.assertIn('手写 HTML', data['findings'][0]['message'])
+
+    def test_vendor_vue_and_element_plus_passes(self):
+        # public/vendor 内置 Vue + Element Plus 也是合规栈，package.json 里没有 vue
+        self.write('index.html', '<script src="vendor/vue/vue.global.prod.js"></script>\n<script src="vendor/element-plus/index.full.min.js"></script>\n')
+        self.write('package.json', '{"dependencies": {"ztocc-lib": "^1.0.0"}}\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_vue_project_with_element_plus_passes(self):
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "element-plus": "^2.7.0"}}\n')
+        self.write('src/a.vue', '<template><el-button>OK</el-button></template>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_react_project_reports_stack_mismatch(self):
+        self.write('package.json', '{"dependencies": {"react": "^18.0.0"}}\n')
+        self.write('index.html', '<div id="root"></div>\n')
+        self.write('src/app.jsx', 'export default () => null;\n')
+        proc, data = report(str(self.dir))
+        stack = [f for f in data['findings'] if f['rule'] == 'stack-mismatch']
+        self.assertEqual((proc.returncode, len(stack)), (0, 1), proc.stdout)
+        self.assertIn('react', stack[0]['message'])
+
+    def test_parent_package_json_supplies_deps(self):
+        # 目标只是子目录时，依赖从上层 package.json 找（只读依赖，不扫它）
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "element-plus": "^2.7.0"}}\n')
+        page = self.write('pages/index.html', '<div></div>\n')
+        proc, data = report(str(page.parent))
+        self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
+
+    def test_css_only_skips_stack_rule(self):
+        self.write('a.css', 'a { color: #00BEBE; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
     def test_other_json_files_still_exit_2(self):
         proc = run(str(self.write('foo.json', '{"dependencies": {"antd": "^5.0.0"}}\n')))
         self.assertEqual(proc.returncode, 2)
@@ -175,6 +217,14 @@ class CheckTests(unittest.TestCase):
         self.write('ok.css', 'a { color: #00BEBE; }\n')
         self.write('raw/bad.css', 'a { color: #409EFF; }\n')
         self.write('screenshots/bad.css', 'a { font-size: 10px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
+
+    def test_agent_output_dirs_are_skipped(self):
+        # ui-reports/ 与 .uier-tmp/ 是 agent 生成的报告与临时截图，不是产品代码
+        self.write('index.html', '<script src="vendor/vue/vue.global.prod.js"></script>\n<script src="vendor/element-plus/index.full.min.js"></script>\n')
+        self.write('ui-reports/bad.css', 'a { color: #409EFF; }\n')
+        self.write('.uier-tmp/bad.css', 'a { font-size: 10px; }\n')
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, data['scanned'], data['total']), (0, 1, 0), proc.stdout)
 

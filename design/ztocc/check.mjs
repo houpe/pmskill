@@ -13,7 +13,7 @@
  */
 
 import { readdir, readFile, lstat } from "node:fs/promises";
-import { join, extname, basename, relative } from "node:path";
+import { join, extname, basename, relative, dirname } from "node:path";
 
 const EXTS = new Set([".css", ".scss", ".less", ".sass", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
 // 只认文件名恰为 package.json 的 JSON：组件库依赖只写在这里，其它 .json 仍不扫
@@ -24,8 +24,11 @@ const FOREIGN_UI = new Set([
   "view-design", "iview", "iview-ui", "view-ui-plus", "naive-ui", "tdesign-vue-next", "tdesign-vue",
   "tdesign-react", "tdesign-miniprogram", "@arco-design/web-vue", "@arco-design/web-react",
 ]);
-// raw/、screenshots/ 是抓取存档与截图，不是产品代码，扫进来只会淹没真实问题
-const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "reference-ztoccui", "reference-official-framework", "vendor"]);
+// raw/、screenshots/ 是抓取存档与截图，ui-reports/、.uier-tmp/ 是 agent 生成的报告与临时截图，都不是产品代码，扫进来只会淹没真实问题
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", ".cache", "raw", "screenshots", "ui-reports", ".uier-tmp", "reference-ztoccui", "reference-official-framework", "vendor"]);
+// 页面文件才决定「这是不是一个页面项目」；只扫 css 时不判技术栈
+const PAGE_EXTS = new Set([".html", ".htm"]);
+const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap", "layui"];
 
 /* ── 判据表 ─────────────────────────────────────────────────────── */
 
@@ -216,6 +219,74 @@ async function collect(target, acc = []) {
   return acc;
 }
 
+/* ── 技术栈判定 ─────────────────────────────────────────────────── */
+
+/** 依赖名集合：目标根上的 package.json 优先；没有才往上找最近的一个（最多 6 层，遇 .git 停），只读依赖不扫它。 */
+async function stackDeps(target) {
+  const isFile = await lstat(target).then((s) => s.isFile()).catch(() => false);
+  let dir = isFile ? dirname(target) : target;
+  for (let depth = 0; depth < 6; depth++) {
+    const pkg = join(dir, "package.json");
+    if (await lstat(pkg).then((s) => s.isFile() && !s.isSymbolicLink()).catch(() => false)) {
+      const text = await readFile(pkg, "utf8").catch(() => null);
+      if (!text) return new Set();
+      try {
+        const json = JSON.parse(text.replace(/^\uFEFF/, ""));
+        return new Set(["dependencies", "devDependencies", "peerDependencies"].flatMap((k) => Object.keys(json[k] || {})));
+      } catch {
+        return new Set(); // 读不到依赖就不判栈，避免拿半个项目误报
+      }
+    }
+    if (await lstat(join(dir, ".git")).then(() => true).catch(() => false)) return new Set();
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return new Set();
+}
+
+/** 技术栈一致性：每次扫描最多报一条，挂在第一个页面文件上。 */
+function stackFinding(deps, files, texts) {
+  const pages = files.filter((f) => PAGE_EXTS.has(extname(f)));
+  const vues = files.filter((f) => extname(f) === ".vue");
+  // 只扫了 css 之类，看不出是不是页面项目，不判
+  if (!pages.length && !vues.length) return null;
+  const pageTexts = pages.map((f) => texts.get(f) || "");
+  const styleTexts = files.filter((f) => [".css", ".scss", ".less", ".sass", ".vue"].includes(extname(f))).map((f) => texts.get(f) || "");
+  const hasVue =
+    deps.has("vue") ||
+    vues.length > 0 ||
+    pageTexts.some((t) => /vue\.global|vue\.runtime/.test(t)) ||
+    pageTexts.some((t) => /<script\b[^>]*\bsrc\s*=\s*["'][^"']*vue[^"']*\.js/i.test(t));
+  const hasEl =
+    deps.has("element-plus") ||
+    pageTexts.some((t) => t.includes("element-plus")) ||
+    styleTexts.some((t) => t.includes("--el-color-primary"));
+  const hasUni =
+    ["@dcloudio/uni-app", "@dcloudio/uni-ui", "uni-ui"].some((n) => deps.has(n)) ||
+    pageTexts.some((t) => /@dcloudio|uni-app|uni-ui/.test(t));
+  const other =
+    OTHER_STACKS.find((n) => deps.has(n)) ||
+    (files.some((f) => [".jsx", ".tsx"].includes(extname(f))) ? "React" : "") ||
+    (files.some((f) => extname(f) === ".svelte") ? "Svelte" : "");
+
+  const desktop = "ZTOCC 桌面端标准栈是 Vue 3 + Element Plus，小程序与手机端 H5 是 uni-app + uni-ui；请确认是否迁移";
+  let message = null;
+  if (other && !hasVue) message = `技术栈里有 ${other}。${desktop}`;
+  else if (!hasVue && !other && pages.length) message = `没有检测到 Vue，页面是手写 HTML/JS。${desktop}`;
+  else if (hasVue && !hasEl && !hasUni) message = "用了 Vue 但没有 Element Plus。桌面端组件库应为 Element Plus（客户门户 el-table-v2），小程序用 uni-ui";
+  if (!message) return null;
+  return {
+    file: relative(process.cwd(), pages[0] || vues[0] || files[0]),
+    line: 1,
+    rule: "stack-mismatch",
+    level: "⚠️",
+    title: "技术栈不符合 ZTOCC 标准",
+    message,
+    snippet: "",
+  };
+}
+
 /* ── 主流程 ─────────────────────────────────────────────────────── */
 
 const args = process.argv.slice(2);
@@ -240,6 +311,7 @@ if (await lstat(rootPkg).then((s) => s.isFile() && !s.isSymbolicLink()).catch(()
 if (!files.length) abort(`${target} 下没有可扫描的文件（${[...EXTS].join(" ")} package.json），不视为通过`);
 
 const findings = [];
+const texts = new Map(); // 文件全文，供技术栈判定复用，避免二次读盘
 let scanned = 0;
 
 /**
@@ -311,6 +383,7 @@ function isNoise(code) {
 for (const file of files.filter((f) => !isPkgJson(f))) {
   const text = await readFile(file, "utf8").catch((err) => abort(`无法读取 ${file}（${err.code || err.message}），本次未完成扫描`));
   scanned++;
+  texts.set(file, text);
   const lines = text.split(/\r?\n/);
   let inBlock = false; // 跨行块注释
   let ctx = { sel: "", pending: "" }; // 选择器上下文，供跨行规则判断
@@ -365,8 +438,11 @@ for (const file of files.filter(isPkgJson)) {
   }
 }
 
-/* ── 报告 ───────────────────────────────────────────────────────── */
+// 技术栈只看依赖与页面文件，一次扫描最多一条
+const stack = stackFinding(await stackDeps(target), files.filter((f) => !isPkgJson(f)), texts);
+if (stack) findings.push(stack);
 
+/* ── 报告 ───────────────────────────────────────────────────────── */
 if (jsonOut) {
   console.log(JSON.stringify({ scanned, total: findings.length, findings }, null, 2));
 } else {

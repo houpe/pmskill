@@ -23,8 +23,8 @@ BRANCH="${BRANCH:-main}"
 
 agent_id() {
   case "$1" in
-    cher) ID="cher/cher"; LATEST="1.2.0" ;;
-    uier) ID="cher/uier"; LATEST="1.2.1" ;;
+    cher) ID="cher/cher"; LATEST="1.3.0" ;;
+    uier) ID="cher/uier"; LATEST="1.3.0" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -238,6 +238,7 @@ install_design_skill() {
 # ---- ztocc-design 配套文件：静态检查器 + 官方 logo ------------------------
 # 目标相对路径|仓库内相对路径（来源规则同 bundle：本地有就用本地，否则走镜像）
 DESIGN_ASSETS="check.mjs|design/ztocc/check.mjs
+report.mjs|design/ztocc/report.mjs
 AI-RULES.md|design/ztocc/AI-RULES.md
 brand/jt-logo.png|design/ztocc/assets/brand/jt-logo.png
 brand/jt-favicon.ico|design/ztocc/assets/brand/jt-favicon.ico
@@ -248,7 +249,7 @@ brand/ztocc-favicon.ico|design/ztocc/assets/brand/ztocc-favicon.ico"
 
 install_design_assets() {
   local line target source
-  echo "→ 装 ztocc-design 配套文件（静态检查器 + 官方 logo）"
+  echo "→ 装 ztocc-design 配套文件（静态检查器 + 报告渲染 + 官方 logo）"
   while IFS='|' read -r target source; do
     if [ -n "$target" ]; then install_asset "$target" "$source"; fi
   done <<< "$DESIGN_ASSETS"
@@ -314,7 +315,12 @@ fetch_asset() {
 asset_valid() {
   # $1 文件  $2 目标相对路径
   case "$2" in
-    *.mjs) grep -qF 'ZTOCC 设计体系检查' "$1" ;;
+    # .mjs 按名字认内容：check.mjs 是检查器，report.mjs 是报告渲染器
+    *.mjs)
+      case "$2" in
+        *report.mjs) grep -qF 'pmskill-report' "$1" ;;
+        *) grep -qF 'ZTOCC 设计体系检查' "$1" ;;
+      esac ;;
     *.md)  head -1 "$1" | grep -qF '# ZTOCC UI 规则' ;;
     *.png|*.ico)
       # 按魔数认，不按扩展名：仓库里的 jt-favicon.ico 实际是 PNG
