@@ -13,7 +13,7 @@
  */
 
 import { readdir, readFile, lstat } from "node:fs/promises";
-import { join, extname, basename, relative, dirname, resolve } from "node:path";
+import { join, extname, basename, relative, dirname, resolve, isAbsolute } from "node:path";
 
 const EXTS = new Set([".css", ".scss", ".less", ".sass", ".wxss", ".vue", ".jsx", ".tsx", ".html", ".htm"]);
 // 压缩产物（*.min.css 等）混在源码目录里只贡献噪声
@@ -330,7 +330,7 @@ function stackFinding(deps, files, texts) {
   else if (hasVue && !hasEl && !hasUni) message = "用了 Vue 但没有 Element Plus。桌面端组件库应为 Element Plus（客户门户 el-table-v2），小程序用 uni-ui";
   if (!message) return null;
   return {
-    file: relative(process.cwd(), pages[0] || vues[0] || jsxs[0] || files[0]),
+    file: outPath(pages[0] || vues[0] || jsxs[0] || files[0]),
     line: 1,
     rule: "stack-mismatch",
     level: "⚠️",
@@ -350,7 +350,7 @@ function foreignFindings(file, text) {
       if (!FOREIGN_UI.has(name)) continue;
       const at = Math.max(0, lines.findIndex((l) => l.includes(`"${name}"`)));
       out.push({
-        file: relative(process.cwd(), file),
+        file: outPath(file),
         line: at + 1,
         rule: "foreign-ui-lib",
         level: "⚠️",
@@ -378,6 +378,17 @@ function abort(message) {
 if (!target) {
   console.error("用法: node check.mjs <目录或文件> [--json] [--quiet]");
   process.exit(2);
+}
+
+// 目标是绝对路径时按目标根输出相对路径；按 cwd 算会写成 ../../Users/…，研发没法直接 grep
+const absTarget = resolve(target);
+const targetRoot = isAbsolute(target)
+  ? await lstat(absTarget).then((s) => (s.isDirectory() ? absTarget : dirname(absTarget))).catch(() => absTarget)
+  : process.cwd();
+
+/** findings 与 summary.top 里的文件路径 */
+function outPath(file) {
+  return relative(targetRoot, file);
 }
 
 const files = await collect(target).catch((err) => abort(`无法读取 ${target}（${err.code || err.message}）`));
@@ -527,7 +538,7 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
       const msg = rule.test(norm, ctx.sel, line, ctx);
       if (msg) {
         findings.push({
-          file: relative(process.cwd(), file),
+          file: outPath(file),
           line: i + 1,
           rule: rule.id,
           level: rule.level,

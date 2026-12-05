@@ -190,6 +190,21 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(top[1]['file'].endswith('b.css'))
         self.assertIn('a.css×3', run(str(self.dir)).stdout)
 
+    def test_absolute_target_reports_paths_relative_to_target_root(self):
+        # 在别的目录里用绝对路径扫：路径按目标根算，研发能直接 grep（不是 ../../Users/…）
+        self.write('src/style/tokens.scss', '.x { padding: 3px; }\n')
+        with tempfile.TemporaryDirectory() as elsewhere:
+            proc = subprocess.run(['node', str(CHECK), str(self.dir), '--json'],
+                                  capture_output=True, text=True, timeout=20, cwd=elsewhere)
+        data = json.loads(proc.stdout)
+        files = [f['file'] for f in data['findings']]
+        self.assertEqual((proc.returncode, files), (0, ['src/style/tokens.scss']), proc.stdout)
+        for file in files:
+            self.assertFalse(file.startswith('..'), file)
+            self.assertTrue(file.startswith('src/'), file)
+        top = data['summary']['byRule']['odd-spacing']['top']
+        self.assertEqual([t['file'] for t in top], ['src/style/tokens.scss'])
+
     def test_letter_spacing_inside_rotate_block_is_exempt(self):
         # 旋转飘带常配 letter-spacing 做装饰，transform: rotate 同块放行
         self.write('ribbon.css', '.r { transform: rotate(45deg); letter-spacing: 4px; }\n')
@@ -527,7 +542,7 @@ class CheckTests(unittest.TestCase):
         stack = [f for f in data['findings'] if f['rule'] == 'stack-mismatch']
         self.assertEqual(len(stack), 1, proc.stdout)
         self.assertIn('react', stack[0]['message'])
-        self.assertTrue(stack[0]['file'].endswith('src/app.tsx'))
+        self.assertEqual(stack[0]['file'], 'app.tsx')  # 绝对目标按目标根算相对，不是 cwd 相对
         foreign = [f for f in data['findings'] if f['rule'] == 'foreign-ui-lib']
         self.assertEqual(len(foreign), 1, proc.stdout)
         self.assertTrue(foreign[0]['file'].endswith('package.json'))

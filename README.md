@@ -11,7 +11,7 @@
 
 > `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
 
-当前版本：`cher 1.3.1` · `uier 1.4.0`
+当前版本：`cher 1.3.3` · `uier 1.5.6`
 
 ---
 
@@ -117,9 +117,36 @@ AI 交的是「初稿 + 证据」，产品经理做终审。
 ### 前置条件
 
 - OpenCode V2，已装 [oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim)；
-- 用户配置里已有活动 preset（脚本不会替你选）；
+- 用户配置里没有 preset 时，脚本会用官方 `install --no-tui` 建一个默认 preset（openai 模型，用不了就在会话里换）；
 - Node.js 或 Bun；
 - `uier` 做真实页面检查要有 `ego-browser`（Eaglet 浏览器命令行）。没装时它只做静态检查，实测项标「未验证」。
+
+### 自己装不了？把这段发给 IT
+
+复制下面整段发给公司的技术同事，请他按顺序装、装完把最后一条命令的输出截图给你：
+
+```
+# 1) Node 20+ 与 bun（或 npm）
+node -v; bun -v
+# 2) OpenCode V2
+opencode --version
+# 3) oh-my-opencode-slim 与默认 preset
+bunx oh-my-opencode-slim@latest install
+bunx oh-my-opencode-slim marketplace status
+# 4) pmskill（装 cher + uier）
+curl -fsSL https://pmskill.ztocc.work/install.sh | bash
+# 5) ego-browser（uier 做真实页面检查需要，装 ego lite / Eaglet 浏览器）
+command -v ego-browser
+# 6) 生效并自查
+opencode api post /api/location/reload
+bunx oh-my-opencode-slim marketplace status
+```
+
+装完你只要会说一句话：「用 uier 检查这个页面」。后面不用再碰命令行。
+
+### 装好它（自己装，或把上面的命令转发给 IT）
+
+上面的命令块按顺序跑，每步的判断：`node -v`、`opencode --version` 有版本号；`marketplace status` 能看到 JSON，且第 6 步的 `desired` 里有 `cher/cher` 和 `cher/uier`；`command -v ego-browser` 有输出。哪一步的报错看不懂，就把那一步的输出发给技术同事。
 
 ### 安装
 
@@ -348,6 +375,7 @@ coverage_rate
 ### 适合什么时候
 
 - 验收研发刚改完的页面：按 ZTOCC 规范逐项核对，走一遍筛选、翻页、排序，找出 UI bug、不符合规范的点和只读能测的逻辑 bug；
+- 手上只有一个测试环境网址：直接把网址发给它，它打开这个网址检查，不需要本地代码；依赖源码的项会标「未验证：没有源码」。
 - 新页面、新组件，或改现有页面；
 - 补表格、分页、图标、弹窗等组件；
 - 改完界面，需要真实浏览器量一遍。
@@ -538,6 +566,8 @@ ui-reports/
 
 agent 只写 `report.json`，再随安装带的 `design/ztocc/report.mjs` 渲染成 html 和 md，所以每次格式都一样。agent 最后的回复只有四样：报告路径、各严重度条数、最该先处理的 3 条、需要你决定的问题。
 
+落盘前会脱敏：手机号中间四位打码，密码和 token 只写「已脱敏」；渲染后 `report.json` 本身也会写回脱敏后的内容（加 `--keep-raw` 可保留原文）。升级后要清理旧报告里的敏感信息，一条命令批量重渲染：`node <技能目录>/report.mjs --all <项目>/ui-reports`。同一个页面再查一次时，它会读上一轮的 `report.json`，在报告里写出「已修 / 新增 / 仍在」各几条。
+
 ---
 
 ## 七、两个 agent 怎么接进来
@@ -604,7 +634,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.3.1`、`uier 1.4.0`。
+当前：`cher 1.3.3`、`uier 1.5.6`。
 
 ### 跑测试
 
@@ -653,14 +683,14 @@ pmskill/
 │   │   ├── 1.0.5.json           # 上一版
 │   │   ├── 1.0.6.json           # 上一版
 │   │   ├── 1.1.0.json           # 上一版
-│   │   └── 1.3.1.json            # 当前
+│   │   └── 1.3.3.json            # 当前
 │   └── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.4.0.json            # 当前
+│       └── 1.5.6.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/

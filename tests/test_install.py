@@ -473,9 +473,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.5"})
+        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.6"})
         self.assertEqual(self.installed_version("cher"), "1.3.3")
-        self.assertEqual(self.installed_version("uier"), "1.5.5")
+        self.assertEqual(self.installed_version("uier"), "1.5.6")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -861,6 +861,18 @@ exec {CLI} "$@"
         self.assertNotIn("ego-browser", result.stdout)
 
     # ---- 收尾例子按已装 agent 出 ----------------------------------------
+    def test_final_summary_uses_display_names(self):
+        # PM 看到的是 uier / cher，不是内部 id cher/uier
+        self.preinstall_skills()
+        result = self.install(agent="cher uier")
+        self.assert_success(result)
+        line = next(l for l in result.stdout.splitlines() if "agent 列表里会多出" in l)
+        self.assertIn("uier", line)
+        self.assertIn("cher", line)
+        self.assertNotIn("cher/uier", line)
+        self.assertNotIn("cher/cher", line)
+        self.assertLess(line.index("cher"), line.index("uier"))
+
     def test_examples_for_cher_only_do_not_mention_uier(self):
         result = self.install()
         self.assert_success(result)

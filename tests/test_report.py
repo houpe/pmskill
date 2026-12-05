@@ -194,7 +194,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         html = self.text()
         self.assertIn('项目自带的 mock 网关', html)
-        self.assertIn('demo', html)
+        self.assertIn('账号 已提供', html)
         self.assertNotIn('没有登录', html)
 
     def test_no_login_field_has_no_alert(self):
@@ -383,15 +383,16 @@ class ReportTests(unittest.TestCase):
         for keep in ('2026-12-05', '1440x900', 'HTTP 400', '0.5'):
             self.assertIn(keep, html)
 
-    def test_login_account_is_redacted(self):
-        # 页眉「登录方式」里带账号，之前原样输出
+    def test_login_account_shows_only_provided(self):
+        # 契约要求「账号只写已提供」：账号本身不进报告，方法照常显示
         data = dict(FULL, login={'ok': True, 'method': 'user', 'account': '196 1234 5555', 'note': ''})
         proc = self.render(data)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         html, md = self.text(), self.text('report.md')
         for body in (html, md):
             self.assertNotIn('196 1234 5555', body)
-            self.assertIn('196****5555', body)
+            self.assertNotIn('196****5555', body)
+            self.assertIn('账号 已提供', body)
 
     def test_missing_version_and_compare_add_header_hints(self):
         # 真实报告普遍漏写 agentVersion 与 compare，页眉要提醒，但不能拦渲染
@@ -473,6 +474,53 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         for body in (self.text(), self.text('report.md')):
             self.assertIn('由 pmskill 的 uier（未写入版本号）生成', body)
+
+    def test_all_mode_bad_dir_exits_2_without_stack(self):
+        proc = run('--all', str(self.dir / 'nope'))
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('读不到目录', proc.stderr)
+        self.assertNotIn('    at ', proc.stderr)
+
+    def test_all_mode_empty_dir_exits_2(self):
+        proc = run('--all', str(self.dir))
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('没有 report.json', proc.stderr)
+
+    def test_json_writeback_keeps_first_backup(self):
+        # 回写不可逆：第一次回写前留原文，再跑不覆盖最早那份
+        data = dict(FULL, environment='beta 账号 19600005555')
+        self.assertEqual(self.render(data).returncode, 0)
+        bak = self.dir / 'report.json.bak'
+        self.assertTrue(bak.is_file())
+        self.assertIn('19600005555', bak.read_text(encoding='utf-8'))
+        self.assertEqual(self.render(data).returncode, 0)
+        self.assertIn('19600005555', bak.read_text(encoding='utf-8'))
+        self.assertNotIn('19600005555', (self.dir / 'report.json').read_text(encoding='utf-8'))
+
+    def test_login_note_hides_account(self):
+        # 契约要求账号只写「已提供」；note 只有登录失败时才在页面上显示，两路都验
+        login = {'ok': True, 'method': 'project-demo', 'account': 'test_demo_1',
+                 'note': '用测试账号 test_demo_1 登录，数据是本地库'}
+        proc = self.render(dict(FULL, login=login))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertNotIn('test_demo_1', body)
+        self.assertIn('账号 已提供', html)
+        saved = json.dumps(json.loads((self.dir / 'report.json').read_text(encoding='utf-8')), ensure_ascii=False)
+        self.assertNotIn('test_demo_1', saved)
+        self.assertIn('用测试账号 已提供 登录', saved)
+        alert = dict(login, ok=False)
+        proc = self.render(dict(FULL, login=alert))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html = self.text()
+        self.assertNotIn('test_demo_1', html)
+        self.assertIn('用测试账号 已提供 登录，数据是本地库', html)
+
+    def test_header_comment_does_not_claim_clean_design_check(self):
+        source = REPORT.read_text(encoding='utf-8')
+        self.assertNotIn('且无 🚫', source)
+        self.assertIn('那是被检查页的数据，不是报告页样式', source)
 
     def test_findings_sorted_by_severity(self):
         data = dict(FULL, findings=[

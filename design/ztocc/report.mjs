@@ -2,14 +2,16 @@
 /**
  * pmskill-report：把 agent 写的 report.json 渲染成 report.html（产品经理看）和 report.md（研发贴 PR）。
  *
- * 用法：node report.mjs <report.json 路径> [--out <目录>]
- *      不给 --out 时输出到 json 所在目录；成功把两个路径打到 stdout。
- * 退出码：0 成功；2 输入不合法（stderr 说明原因，不写任何文件）。
+ * 用法：node report.mjs <report.json 路径> [--out <目录>] [--keep-raw]
+ *      或 node report.mjs --all <ui-reports 目录> [--keep-raw]
+ *      不给 --out 时输出到 json 所在目录；成功把 html/md 两个路径打到 stdout。
+ * 退出码：0 成功；2 输入不合法或批量里有失败（stderr 说明原因，不写任何文件）。
  *
- * 报告页样式按 ZTOCC 后台规范（DESIGN.md），生成结果应能通过 check.mjs 且无 🚫。
+ * 报告页样式按 ZTOCC 后台规范（DESIGN.md）。正文可能引用 #409EFF 这类违规色值，
+ * check.mjs 会把它们算命中；那是被检查页的数据，不是报告页样式。
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const SEVERITIES = ["严重", "高", "中", "低"];
@@ -243,7 +245,10 @@ const LOGIN_WAYS = { existing: "已有的登录态", "project-demo": "项目文�
 function login_of(value) {
   if (value === undefined || value === null) return null;
   if (typeof value !== "object" || Array.isArray(value)) fail("login 必须是对象（{ok, method, account, note}）");
-  return { ok: value.ok === true, method: text(value.method), account: redact(value.account), note: redact(value.note) };
+  const account = redact(value.account);
+  // 契约要求账号只写「已提供」：note 里重复出现的同一个账号也一并抹掉
+  const note = account ? redact(value.note).split(account).join("已提供") : redact(value.note);
+  return { ok: value.ok === true, method: text(value.method), account, note };
 }
 
 function count_of(value) {
@@ -257,9 +262,10 @@ function compare_of(value) {
   return { fixed: count_of(value.fixed), added: count_of(value.added), remaining: count_of(value.remaining), note: redact(value.note) };
 }
 
+// 账号只写「已提供」（契约要求），不回显具体账号，方法照常显示
 function login_text(r) {
   if (!r.login || !r.login.ok) return "";
-  return [LOGIN_WAYS[r.login.method] || r.login.method, r.login.account ? "账号 " + r.login.account : ""].filter(Boolean).join("，");
+  return [LOGIN_WAYS[r.login.method] || r.login.method, r.login.account ? "账号 已提供" : ""].filter(Boolean).join("，");
 }
 
 function login_alert_html(l) {
@@ -619,7 +625,20 @@ function render_one(input, out, keepRaw) {
   const html = render_html(report);
   self_check(html, report);
   const files = write_pair(out, html, render_md(report));
-  if (!keepRaw) write_json(input, redact_deep(raw));
+  if (!keepRaw) {
+    // 回写不可逆，第一次回写前留一份原文；已存在的 .bak 是最早的原文，不覆盖
+    const bak = `${input}.bak`;
+    if (!existsSync(bak)) copyFileSync(input, bak);
+    const data = redact_deep(raw);
+    // 与页面同一口径：json 里也不留账号，否则 compare 和研发又会读回原文
+    const account = report.login && report.login.account;
+    if (account && data.login) {
+      data.login.account = "已提供";
+      if (typeof data.login.note === "string") data.login.note = data.login.note.split(account).join("已提供");
+    }
+    write_json(input, data);
+    console.error(`原文备份：${bak}`);
+  }
   return files;
 }
 
@@ -637,9 +656,11 @@ function report_dirs(dir) {
 }
 
 function batch(dir, keepRaw) {
+  const dirs = report_dirs(dir);
+  if (!dirs.length) fail(`这个目录下没有 report.json：${dir}`);
   let ok = 0;
   let bad = 0;
-  for (const item of report_dirs(dir)) {
+  for (const item of dirs) {
     try {
       for (const file of render_one(join(item, "report.json"), item, keepRaw)) console.log(file);
       ok += 1;
@@ -653,17 +674,12 @@ function batch(dir, keepRaw) {
 }
 
 function main() {
-  let args;
   try {
-    args = parse_args(process.argv.slice(2));
-  } catch (error) {
-    console.error(`report.mjs: ${error.message}`);
-    process.exit(2);
-  }
-  if (args.all) return batch(args.all, args.keepRaw);
-  try {
+    const args = parse_args(process.argv.slice(2));
+    if (args.all) return batch(args.all, args.keepRaw);
     for (const file of render_one(args.input, args.out, args.keepRaw)) console.log(file);
   } catch (error) {
+    // 只打一行原因，不把 Node 堆栈甩给产品经理
     console.error(`report.mjs: ${error.message}`);
     process.exit(2);
   }

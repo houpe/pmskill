@@ -26,7 +26,7 @@ BRANCH="${BRANCH:-main}"
 agent_id() {
   case "$1" in
     cher) ID="cher/cher"; LATEST="1.3.3" ;;
-    uier) ID="cher/uier"; LATEST="1.5.5" ;;
+    uier) ID="cher/uier"; LATEST="1.5.6" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
   esac
 }
@@ -373,6 +373,14 @@ asset_valid() {
 }
 
 # ---- bundle 静态校验 ------------------------------------------------------
+display_name() {
+  # 收尾打印用包里的 displayName：PM 看到的是 uier / cher，不是内部 id
+  "$JS" -e '
+    const manifest = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).manifest;
+    process.stdout.write(manifest.displayName || "");
+  ' "$1"
+}
+
 validate_bundle() {
   "$JS" -e '
     const fs = require("fs");
@@ -453,7 +461,7 @@ TMP="$(mktemp -d)"
 
 # ---- 单个 agent 的安装 ----------------------------------------------------
 install_agent() {
-  local agent="$1" id latest version bundle path_in_repo cur list verify
+  local agent="$1" id latest version bundle path_in_repo cur list verify name
   agent_id "$agent" || return 1
   id="$ID"; latest="$LATEST"
   version="${VERSION:-$latest}"
@@ -594,18 +602,20 @@ install_agent() {
   if [ "$agent" = "uier" ]; then
     warm_engine
   fi
+
+  # 顺序按安装顺序，同名只留一次
+  name="$(display_name "$bundle")"
+  case " $NAMES " in
+    *" ${name:-$agent} "*) ;;
+    *) NAMES="$NAMES ${name:-$agent}" ;;
+  esac
 }
 
 INSTALLED=""
+NAMES=""
 for agent in $OCR_AGENT; do
   install_agent "$agent" || exit 1
   INSTALLED="$INSTALLED $agent"
-done
-
-NAMES=""
-for agent in $INSTALLED; do
-  agent_id "$agent"
-  NAMES="$NAMES ${ID}"
 done
 
 MODEL_NOTE=""
