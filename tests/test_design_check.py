@@ -178,6 +178,36 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('odd-spacing', '⚠️')])
 
+    def test_by_rule_top_lists_top_files(self):
+        # 命中量大时要知道改哪几个文件：top 按次数降序取前 3
+        self.write('a.css', '.x { padding: 3px; }\n' * 3)
+        self.write('b.css', '.y { padding: 5px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        top = data['summary']['byRule']['odd-spacing']['top']
+        self.assertEqual((top[0]['count'], top[1]['count']), (3, 1))
+        self.assertTrue(top[0]['file'].endswith('a.css'))
+        self.assertTrue(top[1]['file'].endswith('b.css'))
+        self.assertIn('a.css×3', run(str(self.dir)).stdout)
+
+    def test_letter_spacing_inside_rotate_block_is_exempt(self):
+        # 旋转飘带常配 letter-spacing 做装饰，transform: rotate 同块放行
+        self.write('ribbon.css', '.r { transform: rotate(45deg); letter-spacing: 4px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_letter_spacing_five_lines_after_rotate_is_exempt(self):
+        # 旋转飘带里 rotate 与 letter-spacing 常常隔几行（司机项目 App.vue 隔 5 行）
+        body = ".ribbon {\n  transform: rotate(45deg);\n  color: red;\n  font-size: 12px;\n  opacity: .8;\n  width: 10px;\n  letter-spacing: 4px;\n}\n"
+        self.write('ribbon7.css', body)
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_letter_spacing_without_rotate_still_reports(self):
+        self.write('ls.css', '.t { letter-spacing: 4px; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('letter-spacing', '🚫')], proc.stdout)
+
     def test_odd_spacing_skips_custom_property_declarations(self):
         # 组件变量 --track-padding 不是布局间距
         self.write('sp.css', '.x { --pure-segmented-track-padding: 2px; }\n')
@@ -466,7 +496,10 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(data['total'], 45)
-        self.assertEqual(data['summary']['byRule']['odd-spacing'], {'level': '⚠️', 'title': '间距非 4 的倍数', 'count': 45})
+        br = data['summary']['byRule']['odd-spacing']
+        self.assertEqual((br['level'], br['title'], br['count']), ('⚠️', '间距非 4 的倍数', 45))
+        self.assertEqual([t['count'] for t in br['top']], [45])
+        self.assertTrue(br['top'][0]['file'].endswith('many.css'))
         self.assertEqual(data['summary']['total'], 45)
         self.assertEqual(data['summary']['shown'], len(data['findings']))
         self.assertEqual([f['rule'] for f in data['findings']].count('odd-spacing'), 40)

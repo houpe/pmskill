@@ -418,6 +418,62 @@ class ReportTests(unittest.TestCase):
             self.assertNotIn('agent 版本未知', body)
             self.assertNotIn('没有与上轮对比', body)
 
+    def test_all_mode_renders_each_and_reports_failures(self):
+        # 批量模式：一个坏 json 不能拖垮其它目录，最后要给出成功/失败统计
+        good = self.dir / 'a-good'
+        bad = self.dir / 'b-bad'
+        good.mkdir()
+        bad.mkdir()
+        (good / 'report.json').write_text(json.dumps(FULL, ensure_ascii=False), encoding='utf-8')
+        (bad / 'report.json').write_text('{ 坏 json', encoding='utf-8')
+        proc = run('--all', str(self.dir))
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertTrue((good / 'report.html').is_file())
+        self.assertFalse((bad / 'report.html').exists())
+        self.assertIn('成功 1 / 失败 1', proc.stdout)
+        self.assertIn(str(good / 'report.html'), proc.stdout)
+
+    def test_all_mode_all_ok_exits_0(self):
+        for name in ('one', 'two'):
+            (self.dir / name).mkdir()
+            (self.dir / name / 'report.json').write_text(json.dumps(FULL, ensure_ascii=False), encoding='utf-8')
+        proc = run('--all', str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('成功 2 / 失败 0', proc.stdout)
+        for name in ('one', 'two'):
+            self.assertTrue((self.dir / name / 'report.html').is_file())
+
+    def test_json_is_written_back_redacted(self):
+        # 研发和 compare 读的是 json，回写后 json 里也不能留原文
+        data = dict(FULL, environment='beta 账号 19600005555')
+        data['findings'] = [{'id': 'H1', 'severity': '中', 'type': '逻辑', 'title': '带出 19600005555',
+                             'evidence': '密码：/token'}]
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        saved = json.loads((self.dir / 'report.json').read_text(encoding='utf-8'))
+        body = json.dumps(saved, ensure_ascii=False)
+        self.assertNotIn('19600005555', body)
+        self.assertNotIn('/token', body)
+        self.assertIn('196****5555', body)
+        self.assertIn('密码：已脱敏', body)
+        self.assertEqual(saved['schema'], 1)
+        self.assertEqual(saved['findings'][0]['severity'], '中')
+
+    def test_keep_raw_skips_json_writeback(self):
+        data = dict(FULL, environment='beta 账号 19600005555')
+        proc = self.render(data, '--keep-raw')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('19600005555', (self.dir / 'report.json').read_text(encoding='utf-8'))
+        self.assertNotIn('19600005555', self.text())
+
+    def test_footer_says_version_not_written(self):
+        data = dict(FULL)
+        data.pop('agentVersion')
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for body in (self.text(), self.text('report.md')):
+            self.assertIn('由 pmskill 的 uier（未写入版本号）生成', body)
+
     def test_findings_sorted_by_severity(self):
         data = dict(FULL, findings=[
             {'id': 'L1', 'severity': '低', 'type': '规范', 'title': '低优先级问题'},

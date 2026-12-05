@@ -56,6 +56,7 @@ def resolve_cli():
     found = shutil.which("oh-my-opencode-slim")
     if found:
         return [found]
+    print("SKIP: test_install 整个模块没有运行——找不到 oh-my-opencode-slim CLI。设 OH_MY_CLI_JS 指向 dist/cli/index.js 再跑；这条不是通过。", flush=True)
     raise unittest.SkipTest(
         "找不到真实的 oh-my-opencode-slim CLI：设置 OH_MY_CLI_JS 指向 dist/cli/index.js，"
         "或在本仓库装好 oh-my-opencode-slim（node_modules/.bin），或加入 PATH。"
@@ -472,9 +473,9 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.4"})
+        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.5"})
         self.assertEqual(self.installed_version("cher"), "1.3.3")
-        self.assertEqual(self.installed_version("uier"), "1.5.4")
+        self.assertEqual(self.installed_version("uier"), "1.5.5")
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):

@@ -208,7 +208,9 @@ const RULES = [
     id: "letter-spacing",
     level: "🚫",
     title: "使用了 letter-spacing",
-    test: (line) => {
+    // 旋转飘带常配 letter-spacing 做装饰，同块 transform: rotate 后 3 行内放行
+    test: (line, sel, raw, ctx) => {
+      if (ctx && ctx.rotate > 0) return null;
       const m = line.match(/letter-spacing\s*:\s*([^;}]+)/i);
       if (!m) return null;
       const v = m[1].trim().toLowerCase();
@@ -510,15 +512,19 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
   const lines = text.split(/\r?\n/);
   let inBlock = false; // 跨行块注释
   let ctx = { sel: "", pending: "" }; // 选择器上下文，供跨行规则判断
+  let rot = 0; // transform: rotate( 之后 3 行内放行 letter-spacing
   lines.forEach((line, i) => {
     const stripped = stripComment(line, inBlock);
     inBlock = stripped.inBlock;
     const code = stripped.text;
     if (isNoise(code)) return;
     ctx = nextSelector(code, ctx);
+    const isRot = /transform\s*:\s*rotate\(/i.test(code);
+    if (isRot) rot = 7; // 本行 + 后续 3 行
+    ctx.rotate = rot;
     const norm = rgbToHex(code); // 归一化只给规则用，snippet 仍是原文
     for (const rule of RULES) {
-      const msg = rule.test(norm, ctx.sel, line);
+      const msg = rule.test(norm, ctx.sel, line, ctx);
       if (msg) {
         findings.push({
           file: relative(process.cwd(), file),
@@ -531,6 +537,7 @@ for (const file of files.filter((f) => !isPkgJson(f))) {
         });
       }
     }
+    if (!isRot) rot = /\}/.test(code) ? 0 : Math.max(0, rot - 1);
   });
 }
 
@@ -569,9 +576,15 @@ const UNCAPPED_RULES = new Set(["stack-mismatch", "foreign-ui-lib"]);
 
 const byRule = new Map();
 for (const f of findings) {
-  const e = byRule.get(f.rule) || { level: f.level, title: f.title, count: 0 };
+  const e = byRule.get(f.rule) || { level: f.level, title: f.title, count: 0, files: new Map() };
   e.count++;
+  e.files.set(f.file, (e.files.get(f.file) || 0) + 1);
   byRule.set(f.rule, e);
+}
+// 命中量大时要给落点：取次数最多的前 3 个文件
+for (const e of byRule.values()) {
+  e.top = [...e.files].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([file, count]) => ({ file, count }));
+  delete e.files;
 }
 
 // 单规则最多留 CAP 条；技术栈与组件库依赖是结论型条目，不能被截断
@@ -609,7 +622,8 @@ if (jsonOut) {
       grouped.get(f.rule).push(f);
     }
     for (const [rule, items] of grouped) {
-      console.log(`\n  [${rule}] ${items.length} 条 — ${items[0].title}`);
+      const top = byRule.get(rule).top.map((t) => `${t.file}×${t.count}`).join("、");
+      console.log(`\n  [${rule}] ${items.length} 条 — ${items[0].title}（最多：${top}）`);
       console.log(`    ${items[0].message}`);
       for (const it of items.slice(0, TEXT_SAMPLE)) {
         console.log(`    ${it.file}:${it.line}  ${it.snippet}`);

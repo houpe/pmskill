@@ -9,7 +9,7 @@
  * 报告页样式按 ZTOCC 后台规范（DESIGN.md），生成结果应能通过 check.mjs 且无 🚫。
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const SEVERITIES = ["严重", "高", "中", "低"];
@@ -115,9 +115,9 @@ const SCRIPT = `
   }
 `;
 
+// 抛错而不是直接退出：批量模式下单个报告失败不能拖垮其它目录
 function fail(message) {
-  console.error(`report.mjs: ${message}`);
-  process.exit(2);
+  throw new Error(message);
 }
 
 function text(value) {
@@ -143,6 +143,15 @@ function redact(value) {
     .replace(JWT_RE, "已脱敏")
     .replace(LONGNUM_RE, (m) => `${m.slice(0, 4)}${"*".repeat(m.length - 8)}${m.slice(-4)}`)
     .replace(PHONE_RE, "$1****$2");
+}
+
+// 回写 json 前把每个字符串都过一遍脱敏，结构原样保留；局限：短语文件名里 12 位以上连续数字也会被掩码
+function redact_deep(value) {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(redact_deep);
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redact_deep(item)]));
+  return value;
 }
 
 function strings(value) {
@@ -191,19 +200,28 @@ function mismatch_of(value) {
 function parse_args(argv) {
   const rest = [];
   let out = "";
+  let all = "";
+  let keepRaw = false;
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--out") {
+    const flag = argv[i];
+    if (flag === "--keep-raw") {
+      keepRaw = true;
+      continue;
+    }
+    if (flag === "--out" || flag === "--all") {
       const value = argv[i + 1];
-      if (!value || value.startsWith("--")) fail("--out 后面要跟一个输出目录");
-      out = value;
+      if (!value || value.startsWith("--")) fail(`${flag} 后面要跟一个目录`);
+      if (flag === "--all") all = value;
+      else out = value;
       i += 1;
       continue;
     }
-    rest.push(argv[i]);
+    rest.push(flag);
   }
-  if (rest.length !== 1) fail("用法：node report.mjs <report.json 路径> [--out <目录>]");
-  const input = resolve(rest[0]);
-  return { input, out: out ? resolve(out) : dirname(input) };
+  if (all && rest.length) fail("--all 和单个 report.json 只能二选一");
+  if (!all && rest.length !== 1) fail("用法：node report.mjs <report.json 路径> [--out <目录>] [--keep-raw]，或 --all <ui-reports 目录>");
+  const input = all ? "" : resolve(rest[0]);
+  return { all: all ? resolve(all) : "", input, out: out ? resolve(out) : (all ? "" : dirname(input)), keepRaw };
 }
 
 function read_json(file) {
@@ -308,6 +326,13 @@ function hint_lines(r) {
 
 function hints_html(r) {
   return hint_lines(r).map((hint) => `<p class="meta">${esc(hint)}</p>`).join("");
+}
+
+// 版本缺失时页脚说明是「没写版本号」，不是「版本叫未知」
+function who_text(r) {
+  if (!r.agent) return "由 pmskill 生成";
+  if (r.agentVersion === "unknown") return `由 pmskill 的 ${r.agent}（未写入版本号）生成`;
+  return `由 pmskill 的 ${agent_text(r)} 生成`;
 }
 
 function meta_line(r) {
@@ -424,7 +449,7 @@ function render_html(r) {
   if (r.checks.length)
     main.push(section_html("静态校验", table_html(["命令", "退出码", "结果"], r.checks.map((c) => [c.command || "—", c.exit || "—", c.result || "—"]))));
   if (r.next.length) main.push(section_html("后续建议", list_html(r.next)));
-  const who = r.agent ? `由 pmskill 的 ${esc(agent_text(r))} 生成` : "由 pmskill 生成";
+  const who = esc(who_text(r));
   main.push(`<footer>${who} · ${esc(now_text())}</footer>`);
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -551,7 +576,7 @@ function render_md(r) {
     for (const item of r.next) out.push(`- ${md_cell(item)}`);
     out.push("");
   }
-  const who = r.agent ? `由 pmskill 的 ${agent_text(r)} 生成` : "由 pmskill 生成";
+  const who = who_text(r);
   out.push("---", "", `${who} · ${now_text()}`, "");
   return out.join("\n");
 }
@@ -576,12 +601,72 @@ function write_pair(dir, html, md) {
   return [htmlPath, mdPath];
 }
 
-function main() {
-  const { input, out } = parse_args(process.argv.slice(2));
-  const report = normalize(read_json(input));
+// 先写临时文件再改名，回写失败时原 report.json 不会被截断
+function write_json(file, data) {
+  const tmp = `${file}.tmp`;
+  try {
+    writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
+    renameSync(tmp, file);
+  } catch (error) {
+    rmSync(tmp, { force: true });
+    fail(`回写 ${file} 失败（${error.code || error.message}），原文件未动`);
+  }
+}
+
+function render_one(input, out, keepRaw) {
+  const raw = read_json(input);
+  const report = normalize(raw);
   const html = render_html(report);
   self_check(html, report);
-  for (const file of write_pair(out, html, render_md(report))) console.log(file);
+  const files = write_pair(out, html, render_md(report));
+  if (!keepRaw) write_json(input, redact_deep(raw));
+  return files;
+}
+
+function report_dirs(dir) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    fail(`读不到目录 ${dir}（${error.code || error.message}）`);
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, "report.json")))
+    .map((entry) => join(dir, entry.name))
+    .sort();
+}
+
+function batch(dir, keepRaw) {
+  let ok = 0;
+  let bad = 0;
+  for (const item of report_dirs(dir)) {
+    try {
+      for (const file of render_one(join(item, "report.json"), item, keepRaw)) console.log(file);
+      ok += 1;
+    } catch (error) {
+      console.error(`report.mjs: ${item}：${error.message}`);
+      bad += 1;
+    }
+  }
+  console.log(`成功 ${ok} / 失败 ${bad}`);
+  if (bad) process.exit(2);
+}
+
+function main() {
+  let args;
+  try {
+    args = parse_args(process.argv.slice(2));
+  } catch (error) {
+    console.error(`report.mjs: ${error.message}`);
+    process.exit(2);
+  }
+  if (args.all) return batch(args.all, args.keepRaw);
+  try {
+    for (const file of render_one(args.input, args.out, args.keepRaw)) console.log(file);
+  } catch (error) {
+    console.error(`report.mjs: ${error.message}`);
+    process.exit(2);
+  }
 }
 
 main();
