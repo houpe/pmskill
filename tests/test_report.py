@@ -516,6 +516,31 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(saved['passed'][0], '用 已提供 登录成功')
         self.assertEqual(saved['login']['account'], '已提供')
 
+    def test_account_scrub_keeps_paths(self):
+        # 账号是 admin 时不能把 web/admin/src 这类路径段改坏，只换独立 token
+        data = dict(FULL,
+                    login={'ok': True, 'method': 'user', 'account': 'admin', 'note': '用 admin 登录'},
+                    passed=['用 admin 登录成功'],
+                    findings=[{'id': 'H1', 'severity': '中', 'type': '规范', 'title': '色值不对',
+                               'where': 'web/admin/src/style/tokens.scss:13', 'fix': '改成品牌青'}],
+                    checks=[{'command': 'node check.mjs web/admin/src --json', 'exit': '1', 'result': '2 处'}])
+        proc = self.render(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        html, md = self.text(), self.text('report.md')
+        for body in (html, md):
+            self.assertIn('web/admin/src/style/tokens.scss:13', body)
+            self.assertIn('node check.mjs web/admin/src --json', body)
+            self.assertIn('用 已提供 登录成功', body)
+            self.assertNotIn('已提供/src', body)
+
+    def test_all_mode_accepts_report_dir_itself(self):
+        # --all 指到某份报告目录本身时，直接渲染这一份，不再误报「没有 report.json」
+        (self.dir / 'report.json').write_text(json.dumps(FULL, ensure_ascii=False), encoding='utf-8')
+        proc = run('--all', str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('成功 1 / 失败 0', proc.stdout)
+        self.assertTrue((self.dir / 'report.html').is_file())
+
     def test_second_run_says_backup_already_exists(self):
         data = dict(FULL, environment='beta')
         first = self.render(data)

@@ -156,14 +156,20 @@ function redact_deep(value) {
   return value;
 }
 
-// 账号只写「已提供」：正文任何字段里出现的原账号一律换掉（区分大小写、全部替换）
+// 账号只写「已提供」：只换独立 token，路径段/文件名/命令参数里的同名子串（web/admin/src）不动
+function scrub_value(value, hit) {
+  if (typeof value === "string") return value.replace(hit, "已提供");
+  if (Array.isArray(value)) return value.map((item) => scrub_value(item, hit));
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub_value(item, hit)]));
+  return value;
+}
+
 function scrub_account(value, account) {
   if (!account || account === "已提供") return value;
-  if (typeof value === "string") return value.split(account).join("已提供");
-  if (Array.isArray(value)) return value.map((item) => scrub_account(item, account));
-  if (value && typeof value === "object")
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub_account(item, account)]));
-  return value;
+  const literal = account.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hit = new RegExp(`(?<![A-Za-z0-9_/.-])${literal}(?![A-Za-z0-9_/.-])`, "g");
+  return scrub_value(value, hit);
 }
 
 function strings(value) {
@@ -660,6 +666,8 @@ function report_dirs(dir) {
   } catch (error) {
     fail(`读不到目录 ${dir}（${error.code || error.message}）`);
   }
+  // 指到某份报告目录本身时直接渲染这一份，否则扫下一层
+  if (existsSync(join(dir, "report.json"))) return [dir];
   return entries
     .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, "report.json")))
     .map((entry) => join(dir, entry.name))

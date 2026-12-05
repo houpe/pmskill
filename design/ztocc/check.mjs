@@ -216,10 +216,11 @@ const RULES = [
       const m = line.match(/letter-spacing\s*:\s*([^;}]+)/i);
       if (!m) return null;
       const v = m[1].trim().toLowerCase();
-      if (/^(normal|0|0px|0rem|inherit|initial|unset)$/.test(v)) return null;
-      // ≤0.5px 的西文微调不制造视觉负担，降为建议而非必须修
-      const px = v.match(/^(-?\d*\.?\d+)px$/);
-      if (px && Math.abs(parseFloat(px[1])) <= 0.5) {
+      if (/^(normal|0(?:px|em|rem)?|inherit|initial|unset)$/.test(v)) return null;
+      // ≤0.5px 的西文微调不制造视觉负担，降为建议而非必须修；em/rem 按 16px 折算
+      const px = v.match(/^(-?\d*\.?\d+)(px|em|rem)$/);
+      const size = px && Math.abs(parseFloat(px[1]) * (px[2] === 'px' ? 1 : 16));
+      if (px && size <= 0.5) {
         return { level: "⚠️", message: `${m[1].trim()} 是 ≤0.5px 的微调，属改进；正文仍应 normal（DESIGN.md §8.10）` };
       }
       return `全站 0 处非 normal，中文靠字号与字重分层（DESIGN.md §8.10）；西文需微调请限定 :lang(en) 作用域`;

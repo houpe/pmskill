@@ -589,6 +589,19 @@ class CheckTests(unittest.TestCase):
         self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('letter-spacing', '⚠️')], proc.stdout)
         self.assertIn('微调', data['findings'][0]['message'])
 
+    def test_em_letter_spacing_converts_to_px(self):
+        # em/rem 按 16px 折算：-0.03em ≈ 0.48px 与 0.2px 同口径降级
+        self.write('ls.css', '.t { letter-spacing: -0.03em; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([(f['rule'], f['level']) for f in data['findings']], [('letter-spacing', '⚠️')], proc.stdout)
+
+    def test_rem_letter_spacing_above_half_px_stays_blocking(self):
+        # 0.05rem = 0.8px，超过 0.5px 边界仍按 🚫
+        self.write('ls.css', '.t { letter-spacing: 0.05rem; }\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, [f['level'] for f in data['findings']]), (1, ['🚫']), proc.stdout)
+
     def test_large_letter_spacing_stays_blocking(self):
         # > 0.5px 仍按 🚫（既有 4px 用例之外，再确认边界 2px）
         self.write('ls.css', '.t { letter-spacing: 2px; }\n')
