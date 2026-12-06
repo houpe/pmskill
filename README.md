@@ -1,6 +1,12 @@
 # pmskill
 
-> **给产品经理**：装的事交给 IT（把「[把这段发给 IT](#自己装不了把这段发给-it)」整段转过去）。装好以后你只要说一句「用 uier 检查这个页面」，报告会落在项目的 `ui-reports/` 里，双击就能看。
+> **给产品经理**：不用自己装。把下面这句发给你正在用的 AI，它会在终端里装好：
+
+> ```
+> 帮我装 pmskill：先看 node 和 bun 有没有，没有就装；然后跑 bash <(curl -fsSL https://pmskill.ztocc.work/setup.sh)，装完 reload，把 marketplace status 的结果发给我。
+> ```
+
+> 装好以后你只要说一句「用 uier 检查这个页面」，报告会落在项目的 `ui-reports/` 里，双击就能看。不想麻烦 AI 的话，也可以把「[把这段发给 IT](#自己装不了把这段发给-it)」整段转给技术同事。
 
 **ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 2 个 agent：
 

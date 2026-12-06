@@ -889,6 +889,19 @@ exec {CLI} "$@"
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("dist/cli/index.js", proc.stderr)
 
+    def test_setup_script_is_runnable_by_ai(self):
+        # 产品经理把一句话发给 AI，AI 跑的就是这个脚本
+        path = REPO / "setup.sh"
+        self.assertTrue(path.is_file())
+        self.assertTrue(os.access(path, os.X_OK), "setup.sh 需要可执行")
+        text = path.read_text(encoding="utf-8")
+        for item in ("pmskill.ztocc.work/setup.sh", "pmskill.ztocc.work/install.sh",
+                     "brew install node", "bun.sh/install", "ego-browser",
+                     "用 uier 检查这个页面"):
+            self.assertIn(item, text, f"setup.sh 缺少 {item}")
+        proc = subprocess.run(["/bin/bash", "-n", str(path)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_final_summary_uses_display_names(self):
         # PM 看到的是 uier / cher，不是内部 id cher/uier
         self.preinstall_skills()
