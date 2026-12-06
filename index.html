@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pmskill · 按 ZTOCC 规范改界面，审代码</title>
-<meta name="description" content="给 ZTOCC 产品经理和研发用的 AI 搭档。uier 按规范检查页面、改界面并在真实浏览器自检；cher 只读审代码和 UI 逻辑。">
+<title>pmskill · 写 PRD、按 ZTOCC 规范改界面、审代码</title>
+<meta name="description" content="给 ZTOCC 产品经理和研发用的 AI 搭档。prder 把需求写成标准 PRD 和可点原型；uier 按规范检查页面、改界面并在真实浏览器自检；cher 只读审代码和 UI 逻辑。">
 <style>
   /* 按本机风格卡 claude-site-web「Claude 暖陶纸感官网」实现。
      色值、字体栈、圆角均取自该规范，不自行发挥。
@@ -124,8 +124,8 @@
   }
   .sub { color: var(--text-2); max-width: 30em; margin-bottom: 36px; }
 
-  /* 三格研究卡片：20px 圆角、hairline、柔影 */
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  /* 四格研究卡片：20px 圆角、hairline、柔影 */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -245,8 +245,8 @@
 
 <header>
   <div class="wrap">
-    <h1>按 <em>ZTOCC</em> 规范<br>改界面，审代码。</h1>
-    <p class="lede">pmskill 是给 ZTOCC 产品经理和研发用的 AI 搭档：uier 按规范查页面、改界面，改完在真实浏览器里自验一遍；cher 只读审代码和 UI 逻辑。装一条命令，不用懂 Git。</p>
+    <h1>按 <em>ZTOCC</em> 规范<br>写 PRD、改界面、审代码。</h1>
+    <p class="lede">pmskill 是给 ZTOCC 产品经理和研发用的 AI 搭档：prder 先把模糊需求问清，写成标准 PRD 和可点原型；uier 按规范查页面、改界面，改完在真实浏览器里自验一遍；cher 只读审代码和 UI 逻辑。装一条命令，不用懂 Git。</p>
     <div class="install">
       <span class="cmd"><span class="sign">$ </span>curl -fsSL https://pmskill.ztocc.work/<wbr><span class="nb">install.sh | bash</span></span>
       <button class="copy" type="button" aria-live="polite" data-copy="curl -fsSL https://pmskill.ztocc.work/install.sh | bash">复制</button>
@@ -269,9 +269,14 @@
 
 <section id="roles">
   <div class="wrap">
-    <h2>两个搭档，一个规则包</h2>
+    <h2>三个搭档，一个规则包</h2>
     <p class="sub">各管一段，名字别搞混。</p>
     <div class="grid">
+      <div class="card">
+        <span class="tag">prder</span>
+        <h3>需求设计</h3>
+        <p>说「写订单导入的 PRD」，它先把模糊点问穿（最多 3 个问题，每个带推荐答案），再产出标准 PRD 和单文件可点原型，落在 <span class="nb">docs/prd/</span>。空态、错误态、无权限都能点着看，页面和需求条目一一对应。</p>
+      </div>
       <div class="card">
         <span class="tag">uier</span>
         <h3>设计与实现</h3>
@@ -285,7 +290,7 @@
       <div class="card">
         <span class="tag">ztocc-design</span>
         <h3>ZTOCC 规范</h3>
-        <p>内联在 uier 里的知识包，不用单独装。青色只有淡青 #00BEBE 和深青 #00263C，组件、logo、间距、圆角都按所属端的官方规范，不一样就指出来并告诉你换成什么。</p>
+        <p>内联在 uier 里的知识包，不用单独装；prder 画原型也按同一套规则。青色只有淡青 #00BEBE 和深青 #00263C，组件、logo、间距、圆角都按所属端的官方规范，不一样就指出来并告诉你换成什么。</p>
       </div>
     </div>
   </div>
@@ -293,7 +298,7 @@
 
 <section id="use">
   <div class="wrap">
-    <h2>三步就够</h2>
+    <h2>四步就够</h2>
     <p class="sub">装一次，之后每次说人话。</p>
     <ol class="steps">
       <li>
@@ -304,10 +309,14 @@
           <li>装了 Node.js 或 Bun</li>
           <li>uier 要做真实页面检查，还需要 <span class="nb">ego-browser</span></li>
         </ul>
-        <p>都齐了，复制上面那条命令，一次装好两个搭档。还没有 preset 也没关系，脚本会按官方默认建一个（默认 openai 模型，用不了就在会话里换）。装完在 OpenCode 里执行 <code>/reload</code>。</p>
+        <p>都齐了，复制上面那条命令，一次装好三个搭档。还没有 preset 也没关系，脚本会按官方默认建一个（默认 openai 模型，用不了就在会话里换）。装完在 OpenCode 里执行 <code>/reload</code>。</p>
       </li>
       <li>
-        <h3>说</h3>
+        <h3>写</h3>
+        <p>「用 prder 写订单导入的 PRD」。它先问最多 3 个影响方案的问题，然后产出 PRD 和可点原型，落在 <code>docs/prd/&lt;slug&gt;/</code>。打开 <code>prototype.html</code> 就能点着评审，空态、错误态、无权限都能切换，页面和需求条目一一对应。</p>
+      </li>
+      <li>
+        <h3>查 / 改</h3>
         <p>「用 uier 检查订单查询页」。它打开真实页面按规范逐项核对，走一遍筛选、翻页，把问题按严重程度列给你。要改就说「用 uier 把筛选区改成横向」，改完它自己再量一遍。</p>
       </li>
       <li>
@@ -361,6 +370,14 @@
       <details>
         <summary>它会自动改我的代码吗</summary>
         <p>不会。uier 默认只审查，只有你明确说设计、改、新增、补组件、换图标时才动手。cher 全程只读。</p>
+      </details>
+      <details>
+        <summary>prder 会直接改业务代码吗</summary>
+        <p>不会。它只写 <code>docs/prd/&lt;slug&gt;/</code> 下的 <span class="nb">PRD.md</span> 和 <span class="nb">prototype.html</span>，不改源码、不提交。原型是低保真评审稿，不是最终界面；确认后交给 uier 按规范实现。</p>
+      </details>
+      <details>
+        <summary>prder 和 uier 怎么配合</summary>
+        <p>prder 先把目标、页面和状态定下来，uier 再按同一套 ZTOCC 规范实现和自检。原型里的页面 ID 和 PRD 里的需求条目一一对应，开发可以直接对照，不用再猜。</p>
       </details>
       <details>
         <summary>uier 怎么才会启动</summary>
