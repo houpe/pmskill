@@ -4,6 +4,7 @@ cd "$(dirname "$0")" || exit 1
 if bash ./install.sh "$@"; then
   echo
   echo "装好了。回到 OpenCode，说一句：用 uier 检查这个页面"
+  echo "也可以说：用 prder 写「订单导入」的 PRD 和原型"
   open https://pmskill.ztocc.work/ >/dev/null 2>&1 || true
 else
   echo

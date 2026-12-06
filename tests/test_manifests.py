@@ -22,7 +22,7 @@ def bundle_text():
 
 class ManifestTests(unittest.TestCase):
     def test_inherit_session(self):
-        for agent in ('cher', 'uier'):
+        for agent in ('cher', 'uier', 'prder'):
             with self.subTest(agent=agent):
                 self.assertEqual(latest(agent)['model'], {'source': 'session'})
 
@@ -160,8 +160,10 @@ class ManifestTests(unittest.TestCase):
     def test_display_names(self):
         self.assertEqual(latest('cher')['displayName'], 'cher')
         self.assertEqual(latest('uier')['displayName'], 'uier')
+        self.assertEqual(latest('prder')['displayName'], 'prder')
         self.assertTrue(latest('cher')['prompt'].startswith('你是 cher'))
         self.assertTrue(latest('uier')['prompt'].startswith('你是 uier'))
+        self.assertTrue(latest('prder')['prompt'].startswith('你是 prder'))
 
     def test_style_is_detected_not_requested(self):
         bundle = bundle_text()

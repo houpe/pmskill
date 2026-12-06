@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # 安装本仓库的 agent 到本机的 oh-my-opencode-slim marketplace
 #
-# 本地运行：  ./install.sh                       一次装齐 cher + uier（默认）
+# 本地运行：  ./install.sh                       一次装齐 cher + uier + prder（默认）
 #            OCR_AGENT=cher ./install.sh         只装 cher
 #            OCR_AGENT=uier ./install.sh         只装 uier
+#            OCR_AGENT=prder ./install.sh        只装 prder
 # 远程运行：  curl -fsSL https://cdn.jsdelivr.net/gh/houpe/pmskill@main/install.sh | bash
 #            curl -fsSL ... | OCR_AGENT=uier bash
 #
 # 可用环境变量：
-#   OCR_AGENT=cher|uier|"cher uier"   要装的 agent（默认两个都装）
+#   OCR_AGENT=cher|uier|prder|"cher uier prder"   要装的 agent（默认三个都装）
 #   VERSION=1.1.1                     指定版本（默认取各自最新版）
 #   MIRROR=jsdelivr|gitmirror|ghfast|github   强制某个下载源
 #   NPM_REGISTRY=...                  覆盖 npm 源（默认 npmmirror）
@@ -18,7 +19,7 @@
 #   PMSKILL_WARM_ENGINE=1             装机时预热 impeccable 引擎（默认不预热，首次用到才下载）
 set -euo pipefail
 
-OCR_AGENT="${OCR_AGENT:-cher uier}"
+OCR_AGENT="${OCR_AGENT:-cher uier prder}"
 VERSION="${VERSION:-}"
 REPO="${REPO:-houpe/pmskill}"
 BRANCH="${BRANCH:-main}"
@@ -27,7 +28,8 @@ agent_id() {
   case "$1" in
     cher) ID="cher/cher"; LATEST="1.3.3" ;;
     uier) ID="cher/uier"; LATEST="1.5.8" ;;
-    *) echo "未知的 OCR_AGENT：$1（可选 cher、uier，或 \"cher uier\"）" >&2; return 1 ;;
+    prder) ID="cher/prder"; LATEST="1.0.0" ;;
+    *) echo "未知的 OCR_AGENT：$1（可选 cher、uier、prder，或 \"cher uier prder\"）" >&2; return 1 ;;
   esac
 }
 
@@ -670,6 +672,10 @@ if printf '%s' "$INSTALLED" | grep -qw cher; then
   EXAMPLES="${EXAMPLES:+$EXAMPLES
 }  用 cher 审这次改动"
 fi
+if printf '%s' "$INSTALLED" | grep -qw prder; then
+  EXAMPLES="${EXAMPLES:+$EXAMPLES
+}  用 prder 写「订单导入」的 PRD 和原型"
+fi
 
 cat <<EOF
 
@@ -683,4 +689,5 @@ ${EGO_NOTE}
 卸载：
   $CLI marketplace uninstall cher/cher --global
   $CLI marketplace uninstall cher/uier --global
+  $CLI marketplace uninstall cher/prder --global
 EOF

@@ -201,7 +201,8 @@ class InstallTest(unittest.TestCase):
 
     def install(self, version=None, agent="cher", stdin=None, **extra):
         env = self.env(**extra)
-        env["OCR_AGENT"] = agent
+        if agent:
+            env["OCR_AGENT"] = agent
         if version:
             env["VERSION"] = version
         command = [BASH] if stdin is not None else [BASH, str(self.repo / "install.sh")]
@@ -297,6 +298,24 @@ class InstallTest(unittest.TestCase):
         self.assert_success(self.install())
         self.assertEqual(self.installed_version(), LATEST["cher"])
         self.assertIn("cher/cher", self.enabled_agents())
+
+    def test_prder_bundle_is_complete(self):
+        manifest = json.loads((PACKAGES / "prder/1.0.0.json").read_text())["manifest"]
+        self.assertEqual(manifest["id"], "cher/prder")
+        self.assertEqual(manifest["agentName"], "prder")
+        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["skills"], [])
+        self.assertNotIn("bash", manifest["tools"])
+        for phrase in ("grill-me", "docs/prd/<slug>/", "PRD.md", "prototype.html",
+                       "FR-01", "待确认", "只有用户明确点名 prder"):
+            self.assertIn(phrase, manifest["prompt"])
+
+    def test_prder_installs_without_uier_skills(self):
+        result = self.install(agent="prder")
+        self.assert_success(result)
+        self.assertIn("cher/prder", self.enabled_agents())
+        self.assertFalse((self.skills / "ui-ux-pro-max").exists())
+        self.assertFalse(self.design_skill().exists())
 
     def test_upgrade_from_real_previous_bundle(self):
         self.assert_success(self.install(version=previous_version("cher")))
@@ -489,11 +508,19 @@ class InstallTest(unittest.TestCase):
 
     def test_default_install_uses_1_2_0(self):
         self.preinstall_skills()
-        result = self.install(agent="cher uier")
+        result = self.install(agent="cher uier prder")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.8"})
+        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.8", "prder": "1.0.0"})
         self.assertEqual(self.installed_version("cher"), "1.3.3")
         self.assertEqual(self.installed_version("uier"), "1.5.8")
+        self.assertEqual(self.installed_version("prder"), "1.0.0")
+
+    def test_default_install_without_ocr_agent_includes_three(self):
+        self.preinstall_skills()
+        result = self.install(agent=None)
+        self.assert_success(result)
+        for agent in ("cher", "uier", "prder"):
+            self.assertIn(f"cher/{agent}", self.enabled_agents())
 
     # ---- 失败更新不得动已有技能 ----------------------------------------
     def managed_skill(self, text="旧内容\n"):
@@ -932,6 +959,19 @@ exec {CLI} "$@"
         self.assert_success(result)
         self.assertIn("用 uier 改", result.stdout)
         self.assertIn("用 cher 审这次改动", result.stdout)
+
+    def test_examples_for_default_install_include_prder(self):
+        self.preinstall_skills()
+        result = self.install(agent=None)
+        self.assert_success(result)
+        self.assertIn("用 prder 写", result.stdout)
+
+    def test_examples_for_prder_mention_prder(self):
+        result = self.install(agent="prder")
+        self.assert_success(result)
+        self.assertIn("用 prder 写", result.stdout)
+        self.assertNotIn("用 uier", result.stdout)
+        self.assertNotIn("用 cher 审", result.stdout)
 
     def test_notes_installed_ego_browser(self):
         fake = self.bin / "ego-browser"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pmskill 一键安装：补齐 Node / bun，再装 cher + uier。
+# pmskill 一键安装：补齐 Node / bun，再装 cher + uier + prder。
 #
 # 产品经理用法：把下面这句发给你正在用的 AI（它会在终端里跑），或者自己粘到终端：
 #   bash <(curl -fsSL https://pmskill.ztocc.work/setup.sh)
@@ -34,7 +34,7 @@ else
   export PATH="$BUN_INSTALL/bin:$PATH"
 fi
 
-say "→ 安装 pmskill（cher + uier，含检查器、报告渲染器和官方 logo）"
+say "→ 安装 pmskill（cher + uier + prder，含检查器、报告渲染器和官方 logo）"
 tmp="$(mktemp)"
 curl -fsSL https://pmskill.ztocc.work/install.sh -o "$tmp" || stop "下载安装脚本失败（网络）"
 bash "$tmp"
@@ -56,3 +56,4 @@ else
 fi
 say ""
 say "装好了。回到 OpenCode 说一句：用 uier 检查这个页面"
+say "也可以说：用 prder 写「订单导入」的 PRD 和原型"
