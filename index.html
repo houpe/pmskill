@@ -290,7 +290,7 @@
       <div class="card">
         <span class="tag">ztocc-design</span>
         <h3>ZTOCC 规范</h3>
-        <p>内联在 uier 里的知识包，不用单独装；prder 画原型也按同一套规则。青色只有淡青 #00BEBE 和深青 #00263C，组件、logo、间距、圆角都按所属端的官方规范，不一样就指出来并告诉你换成什么。</p>
+        <p>内联在 uier 里的知识包，不用单独装；prder 画原型也按同一套规则。桌面端组件用 <span class="nb">@zto/ztocc-ui</span> 的 Z 前缀组件（Element Plus 可共存），青色只有淡青 #00BEBE 和深青 #00263C，组件、logo、间距、圆角都按所属端的官方规范，不一样就指出来并告诉你换成什么。</p>
       </div>
     </div>
   </div>
@@ -393,7 +393,7 @@
       </details>
       <details>
         <summary>支持哪些项目类型</summary>
-        <p>从项目文件和页面结构自动判断：移动端小程序、手机端 H5（按小程序规范）、后台管理（鲸天用 Element Plus，客户门户用 <span class="nb">el-table-v2</span>）、官网。判断不了会写明假设，你也可以直接指定。技术栈是硬规定：桌面端要 Vue 3 + Element Plus，小程序和手机端 H5 要 <span class="nb">uni-app</span> + <span class="nb">uni-ui</span>。不是的话，报告最上面会单列【技术栈不符合】，并问你要不要迁。</p>
+        <p>从项目文件和页面结构自动判断：移动端小程序、手机端 H5（按小程序规范）、后台管理（桌面端统一 <span class="nb">Vue 3 + @zto/ztocc-ui</span>，Element Plus 可共存；存量 <span class="nb">el-table-v2</span> 页面按需求迁移）、官网。判断不了会写明假设，你也可以直接指定。技术栈是硬规定：桌面端要 Vue 3 + <span class="nb">@zto/ztocc-ui</span>，小程序和手机端 H5 要 <span class="nb">uni-app</span> + <span class="nb">uni-ui</span>。不是的话，报告最上面会单列【技术栈不符合】，并问你要不要迁。</p>
       </details>
     </div>
   </div>
@@ -403,7 +403,7 @@
   <div class="wrap">
     <div class="foot">
       <div>© 2026 pmskill · ZTOCC</div>
-      <div><a href="https://github.com/houpe/pmskill">GitHub</a></div>
+      <div><a href="http://ztocc-ui.ztll-jcyy.ft.ztoeco.com/router/install.html">组件库文档</a> · <a href="https://github.com/houpe/pmskill">GitHub</a></div>
     </div>
   </div>
 </footer>

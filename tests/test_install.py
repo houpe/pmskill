@@ -300,10 +300,10 @@ class InstallTest(unittest.TestCase):
         self.assertIn("cher/cher", self.enabled_agents())
 
     def test_prder_bundle_is_complete(self):
-        manifest = json.loads((PACKAGES / "prder/1.0.0.json").read_text())["manifest"]
+        manifest = json.loads((PACKAGES / "prder/1.0.1.json").read_text())["manifest"]
         self.assertEqual(manifest["id"], "cher/prder")
         self.assertEqual(manifest["agentName"], "prder")
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], "1.0.1")
         self.assertEqual(manifest["skills"], [])
         self.assertNotIn("bash", manifest["tools"])
         for phrase in ("grill-me", "docs/prd/<slug>/", "PRD.md", "prototype.html",
@@ -510,10 +510,10 @@ class InstallTest(unittest.TestCase):
         self.preinstall_skills()
         result = self.install(agent="cher uier prder")
         self.assert_success(result)
-        self.assertEqual(LATEST, {"cher": "1.3.3", "uier": "1.5.8", "prder": "1.0.0"})
-        self.assertEqual(self.installed_version("cher"), "1.3.3")
-        self.assertEqual(self.installed_version("uier"), "1.5.8")
-        self.assertEqual(self.installed_version("prder"), "1.0.0")
+        self.assertEqual(LATEST, {"cher": "1.3.4", "uier": "1.5.9", "prder": "1.0.1"})
+        self.assertEqual(self.installed_version("cher"), "1.3.4")
+        self.assertEqual(self.installed_version("uier"), "1.5.9")
+        self.assertEqual(self.installed_version("prder"), "1.0.1")
 
     def test_default_install_without_ocr_agent_includes_three(self):
         self.preinstall_skills()

@@ -26,9 +26,9 @@ BRANCH="${BRANCH:-main}"
 
 agent_id() {
   case "$1" in
-    cher) ID="cher/cher"; LATEST="1.3.3" ;;
-    uier) ID="cher/uier"; LATEST="1.5.8" ;;
-    prder) ID="cher/prder"; LATEST="1.0.0" ;;
+    cher) ID="cher/cher"; LATEST="1.3.4" ;;
+    uier) ID="cher/uier"; LATEST="1.5.9" ;;
+    prder) ID="cher/prder"; LATEST="1.0.1" ;;
     *) echo "未知的 OCR_AGENT：$1（可选 cher、uier、prder，或 \"cher uier prder\"）" >&2; return 1 ;;
   esac
 }

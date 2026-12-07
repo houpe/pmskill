@@ -146,6 +146,34 @@ class CheckTests(unittest.TestCase):
         proc, data = report(str(self.dir))
         self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
 
+    def test_vue_project_with_ztocc_ui_passes(self):
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "@zto/ztocc-ui": "0.2.7"}}\n')
+        self.write('src/main.ts', 'import ZtoccUi from "@zto/ztocc-ui";\nimport "@zto/ztocc-ui/dist/style.css";\napp.use(ZtoccUi);\n')
+        self.write('src/a.vue', '<template><z-button>OK</z-button></template>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
+    def test_ztocc_ui_missing_plugin_and_style(self):
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "@zto/ztocc-ui": "0.2.7"}}\n')
+        self.write('src/a.vue', '<template><z-button>OK</z-button></template>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual({f['rule'] for f in data['findings']}, {'ztocc-ui-plugin', 'ztocc-ui-style'})
+
+    def test_ztocc_ui_unscoped_package_is_flagged(self):
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "element-plus": "^2.7.0", "ztocc-ui": "0.2.7"}}\n')
+        self.write('src/a.vue', '<template><z-button>OK</z-button></template>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual([f['rule'] for f in data['findings']], ['ztocc-ui-scope'])
+
+    def test_ztocc_ui_phecda_alias_passes(self):
+        self.write('package.json', '{"dependencies": {"vue": "^3.4.0", "@zto/ztocc-ui": "0.2.7"}}\n')
+        self.write('src/main.ts', 'import zui from "zui";\nimport "zui/dist/style.css";\napp.use(zui);\n')
+        self.write('src/a.vue', '<template><z-button>OK</z-button></template>\n')
+        proc, data = report(str(self.dir))
+        self.assertEqual((proc.returncode, data['total']), (0, 0), proc.stdout)
+
     def test_react_project_reports_stack_mismatch(self):
         self.write('package.json', '{"dependencies": {"react": "^18.0.0"}}\n')
         self.write('index.html', '<div id="root"></div>\n')

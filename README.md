@@ -8,18 +8,18 @@
 
 > 装好以后你只要说一句「用 uier 检查这个页面」，报告会落在项目的 `ui-reports/` 里，双击就能看。不想麻烦 AI 的话，也可以把「[把这段发给 IT](#自己装不了把这段发给-it)」整段转给技术同事。
 
-**ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 2 个 agent：
+**ZTOCC（中通冷链）产品经理与研发的 AI 搭档。** 3 个 agent：
 
-| | 改界面 | 审代码 |
-|---|---|---|
-| 类型 | **Agent** · `uier` | **Agent** · `cher` |
-| 直接说 | `用 uier 设计/改……` | `用 cher 审……` |
-| 拿到什么 | 改好的界面 + 自检证据 | 分级缺陷报告（含 UI 逻辑） |
-| 改代码 | 会 | 不会 |
+| | 写 PRD + 原型 | 改界面 | 审代码 |
+|---|---|---|---|
+| 类型 | **Agent** · `prder` | **Agent** · `uier` | **Agent** · `cher` |
+| 直接说 | `用 prder 写……` | `用 uier 设计/改……` | `用 cher 审……` |
+| 拿到什么 | PRD + 可点原型 | 改好的界面 + 自检证据 | 分级缺陷报告（含 UI 逻辑） |
+| 改代码 | 只写 `docs/prd/` | 会 | 不会 |
 
-> `ztocc-design` 是 `uier` 的内部知识包，不用单独点名。`uier` 默认只审查；明确说设计/改/新增才写代码。`cher` 只读。
+> `ztocc-design` 是三个 agent 共用的内部知识包，不用单独点名。`prder` 只写 PRD 和原型；`uier` 默认只审查，明确说设计/改/新增才写代码；`cher` 只读。
 
-当前版本：`cher 1.3.3` · `uier 1.5.8`
+当前版本：`cher 1.3.4` · `uier 1.5.9` · `prder 1.0.1`
 
 ---
 
@@ -40,7 +40,7 @@
 
 **不需要懂：** Git、分支、提交、命令行。**只要说清：** 哪个页面、哪块区域、要什么效果。说不清区域时，直接描述你看到的样子，例如「列表上方那排搜索框」。
 
-**规范底线（从严）：**组件只用中通这套（鲸天 / 官网用 Element Plus，客户门户用 `el-table-v2`，小程序用 uni-ui），logo 用官方文件，青色只有淡青 `#00BEBE` 和深青 `#00263C`。和所属端不一样就报，并写明应改成什么。技术栈也是硬规定：桌面端必须 Vue 3 + Element Plus，小程序和手机端 H5 必须 uni-app + uni-ui；不是的话，报告最上面会单列【技术栈不符合】并问你要不要迁。
+**规范底线（从严）：**组件只用中通这套（桌面端新页面用 `@zto/ztocc-ui` 的 Z 前缀组件，Element Plus 可共存，存量 `el-table-v2` 页面按需求迁移；小程序用 uni-ui），logo 用官方文件，青色只有淡青 `#00BEBE` 和深青 `#00263C`。和所属端不一样就报，并写明应改成什么。技术栈也是硬规定：桌面端必须 Vue 3 + `@zto/ztocc-ui`，小程序和手机端 H5 必须 uni-app + uni-ui；不是的话，报告最上面会单列【技术栈不符合】并问你要不要迁。组件库接入规范见 <http://ztocc-ui.ztll-jcyy.ft.ztoeco.com/router/install.html>。
 
 ### 1. 改界面
 
@@ -79,21 +79,23 @@
 
 `cher` 不打开浏览器。真实渲染、截断、重叠这些，由 `uier` 在实现后自检。
 
-### 两个名字别搞混
+### 三个名字别搞混
 
 | 名字 | 类型 | 怎么用 |
 |---|---|---|
+| `prder` | **Agent** | 需求设计：先问清，再写 PRD + 可点原型；只写 `docs/prd/` |
 | `uier` | **Agent** | 设计/改界面 + 浏览器自检；默认只读，明确要求才写 |
 | `cher` | **Agent** | 只读代码审查，含 UI 逻辑；不打开浏览器 |
-| `ztocc-design` | **Skill** | `uier` 的内部知识包，不单独入口 |
+| `ztocc-design` | **Skill** | 三个 agent 共用的组件与规范知识包，不单独入口 |
 
-### 记住五件事
+### 记住六件事
 
 1. **不用先报产品端。** 它从项目文件和页面结构自动判断三种风格；判断不了会写明假设。你明确指定的风格优先于自动判断。
 2. **`uier` 点名才启动。** 默认只审查；明确说「设计 / 改 / 新增」才写代码。
 3. **`cher` 只读。** 它审代码里的 UI 逻辑，但不打开浏览器；真实渲染看 `uier` 自检。
 4. **默认按 ZTOCC 规范从严判。** 组件、logo、青色和所属端不一样就报，并写明应改成什么；老页面的历史偏差标「既有」，照样报。只有你明说「这不是 ZTOCC 项目」时，规范才只作参考。
 5. **模型看不了图时，DOM 仍可验。** 只有依赖截图的结论会标「未验证」。
+6. **`prder` 只写 PRD 和原型。** 产出落在 `docs/prd/<slug>/`，不改业务代码、不提交；确认后交给 `uier` 实现。
 
 ### 拿到结果后怎么验收
 
@@ -213,7 +215,7 @@ bunx oh-my-opencode-slim marketplace uninstall cher/uier --global
 ### 手动安装（可选）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.3.json -o /tmp/cher.json
+curl -fsSL https://raw.githubusercontent.com/houpe/pmskill/main/packages/cher/1.3.4.json -o /tmp/cher.json
 bunx oh-my-opencode-slim marketplace import /tmp/cher.json
 bunx oh-my-opencode-slim marketplace enable cher/cher --user
 ```
@@ -224,7 +226,7 @@ bunx oh-my-opencode-slim marketplace enable cher/cher --user
 
 | 变量 | 作用 |
 |---|---|
-| `OCR_AGENT=cher\|uier` | 装哪个 agent，默认两个都装 |
+| `OCR_AGENT=cher\|uier\|prder` | 装哪个 agent，默认三个都装 |
 | `VERSION=1.2.0` | 指定版本，默认取该 agent 最新版 |
 | `MIRROR=jsdelivr\|github\|gitmirror\|ghfast` | 强制某个下载源 |
 | `NPM_REGISTRY=...` | 覆盖 npm 源，默认 `registry.npmmirror.com` |
@@ -367,7 +369,7 @@ coverage_rate
 
 ### 文件说明
 
-`packages/cher/1.3.3.json` 是 marketplace 的 v3 bundle：
+`packages/cher/1.3.4.json` 是 marketplace 的 v3 bundle：
 
 - `id`: `cher/cher`，`agentName`: `cher`；
 - `model`: `{"source": "session"}`；
@@ -402,7 +404,7 @@ coverage_rate
 
 ### 它会怎么做
 
-1. **看栈**：`package.json`、目录结构、已有组件。组件只用本端这套：Vue + Element Plus 用 `el-table`、`el-pagination`、`el-icon`；页面不是 Vue 3 + Element Plus（小程序不是 uni-app + uni-ui）时先问清要不要迁，你说不迁才保留现有类名和数据逻辑。
+1. **看栈**：`package.json`、目录结构、已有组件。桌面端新页面用 `@zto/ztocc-ui` 的 Z 前缀组件（`ZButton`、`ZInput`、`ZTable`、`ZPagination`、`ZDialog`、`ZForm`、`ZtableColumn`、`ZheaderSearch`、`ZmodelForm`）；存量 Element Plus 页面（`el-table`、`el-pagination`、`el-icon`）可共存，只在需求触及时迁移。页面不是 Vue 3 + `@zto/ztocc-ui`（小程序不是 uni-app + uni-ui）时先问清要不要迁，你说不迁才保留现有类名和数据逻辑。
 2. **看缺口**：页面有没有表格、分页、图标、弹窗、工具条；缺什么补什么，不只覆盖颜色。
 3. **按配方落**：表格、分页、图标、弹窗按[实现配方](design/ztocc/recipes/)的结构写；不用「＋」「⋯」文字当图标，不用 CSS 假装分页。
 4. **改代码**：只改点名范围；组件优先复用项目已有实现。
@@ -412,7 +414,7 @@ coverage_rate
 
 ### 会校验哪些 ZTOCC 规范
 
-- **技术栈**：桌面端必须 Vue 3 + Element Plus（客户门户 `el-table-v2`），小程序与手机端 H5 必须 uni-app + uni-ui；不是就单列【技术栈不符合】并问要不要迁；
+- **技术栈**：桌面端必须 Vue 3 + `@zto/ztocc-ui`（0.2.7 基线；Element Plus 可共存，存量 `el-table-v2` 页面按需求迁移），小程序与手机端 H5 必须 uni-app + uni-ui；不是就单列【技术栈不符合】并问要不要迁；
 - **颜色**：青色只有淡青 `#00BEBE`、深青 `#00263C` 两个（以后台为准），其余青和 Element 默认蓝都报；再看语义色、悬停/按下态；
 - **组件与 logo**：组件库必须是本端这套，logo 必须是所属端官方文件、按 180×40 显示；
 - **字号与排版**：正文、辅助文字、标题的字号和行高；
@@ -560,7 +562,7 @@ node design/ztocc/check.mjs <改动的文件或目录> --json
 
 ### 检查报告落在哪
 
-两个 agent 每次运行都会在**被检查项目**里留下报告，不只靠最后一句回复：
+三个 agent 每次运行都会在**被检查项目**里留下报告，不只靠最后一句回复：
 
 ```
 ui-reports/
@@ -578,7 +580,7 @@ agent 只写 `report.json`，再随安装带的 `design/ztocc/report.mjs` 渲染
 
 ---
 
-## 七、两个 agent 怎么接进来
+## 七、三个 agent 怎么接进来
 
 ### 运行时
 
@@ -587,9 +589,12 @@ flowchart LR
   U["你"] --> O["主 agent / orchestrator"]
   O -->|"按需自动委派"| C["cher：只读审查（含 UI 逻辑）"]
   O -->|"点名才委派"| I["uier：设计/改界面 + 自检"]
-  I -.->|"内部知识"| D["ztocc-design 规则包"]
+  O -->|"点名才委派"| P["prder：需求设计 + PRD/原型"]
+  I -.->|"共用知识"| D["ztocc-design 规则包"]
+  P -.->|"共用知识"| D
   C --> R1["分级缺陷报告"]
   I --> R2["改好的界面 + 自检证据"]
+  P --> R3["PRD + 可点原型"]
 ```
 
 ### 一个包长什么样
@@ -601,7 +606,7 @@ flowchart LR
   "manifest": {
     "id": "cher/cher",
     "agentName": "cher",
-    "version": "1.3.1",
+    "version": "1.3.4",
     "model": { "source": "session" },
     "tools": ["read", "glob", "grep", "bash"],
     "prompt": "..."
@@ -642,7 +647,7 @@ flowchart TB
 - 同步更新 `manifest.version`、文件名和 `install.sh` 的默认版本；
 - 同版本不同内容会触发摘要冲突，不要用卸载绕过。
 
-当前：`cher 1.3.3`、`uier 1.5.8`。
+当前：`cher 1.3.4`、`uier 1.5.9`、`prder 1.0.1`。
 
 ### 跑测试
 
@@ -691,21 +696,23 @@ pmskill/
 │   │   ├── 1.0.5.json           # 上一版
 │   │   ├── 1.0.6.json           # 上一版
 │   │   ├── 1.1.0.json           # 上一版
-│   │   └── 1.3.3.json            # 当前
-│   └── uier/
+│   │   └── 1.3.4.json            # 当前
+│   ├── uier/
 │       ├── 1.0.0.json           # 旧版，保留升级回归
 │       ├── 1.0.3.json           # 上一版
 │       ├── 1.0.4.json           # 上一版
 │       ├── 1.0.5.json           # 上一版
 │       ├── 1.1.0.json           # 上一版
-│       └── 1.5.8.json            # 当前
+│       └── 1.5.9.json            # 当前
+│   └── prder/
+│       └── 1.0.1.json            # 当前
 ├── design/ztocc/                # 完整设计规范、token、CSS、检查器
 │   └── mobile/                  # 小程序独立规范
 └── tests/
     ├── test_manifests.py
     ├── test_install.py
     ├── test_design_check.py
-    └── evals/                   # 两个 agent 的盲测样例与 oracle
+    └── evals/                   # 三个 agent 的盲测样例与 oracle
 ```
 
 ---

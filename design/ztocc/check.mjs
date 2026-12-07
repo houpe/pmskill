@@ -40,7 +40,7 @@ const THIRD_PARTY = /(element-plus|element-ui|vxe|antd|iview)/i;
 const PAGE_EXTS = new Set([".html", ".htm"]);
 // 无 HTML 的源码目录（.jsx/.tsx）靠依赖认出是页面项目
 const JSX_EXTS = new Set([".jsx", ".tsx"]);
-const FRAMEWORK_DEPS = ["vue", "react", "svelte", "@angular/core", "element-plus", "antd"];
+const FRAMEWORK_DEPS = ["vue", "react", "svelte", "@angular/core", "element-plus", "@zto/ztocc-ui", "antd"];
 const OTHER_STACKS = ["react", "svelte", "@angular/core", "jquery", "bootstrap", "layui"];
 
 /* ── 判据表 ─────────────────────────────────────────────────────── */
@@ -324,6 +324,7 @@ function stackFinding(deps, files, texts) {
   const styleTexts = files.filter((f) => [".css", ".scss", ".less", ".sass", ".vue"].includes(extname(f))).map((f) => texts.get(f) || "");
   const hasVue =
     deps.has("vue") ||
+    deps.has("@zto/ztocc-ui") ||
     vues.length > 0 ||
     pageTexts.some((t) => /vue\.global|vue\.runtime/.test(t)) ||
     pageTexts.some((t) => /<script\b[^>]*\bsrc\s*=\s*["'][^"']*vue[^"']*\.js/i.test(t));
@@ -331,16 +332,17 @@ function stackFinding(deps, files, texts) {
     deps.has("element-plus") ||
     pageTexts.some((t) => t.includes("element-plus")) ||
     styleTexts.some((t) => t.includes("--el-color-primary"));
+  const hasZtocc = deps.has("@zto/ztocc-ui");
   const hasUni =
     ["@dcloudio/uni-app", "@dcloudio/uni-ui", "uni-ui"].some((n) => deps.has(n)) ||
     pageTexts.some((t) => /@dcloudio|uni-app|uni-ui/.test(t));
   const other = OTHER_STACKS.find((n) => deps.has(n)) || (jsxs.length ? "React" : "") || (files.some((f) => extname(f) === ".svelte") ? "Svelte" : "");
 
-  const desktop = "ZTOCC 桌面端标准栈是 Vue 3 + Element Plus，小程序与手机端 H5 是 uni-app + uni-ui；请确认是否迁移";
+  const desktop = "ZTOCC 桌面端标准栈是 Vue 3 + @zto/ztocc-ui（Element Plus 可共存），小程序与手机端 H5 是 uni-app + uni-ui；请确认是否迁移";
   let message = null;
   if (other && !hasVue) message = `技术栈里有 ${other}。${desktop}`;
   else if (!hasVue && !other && pages.length) message = `没有检测到 Vue，页面是手写 HTML/JS。${desktop}`;
-  else if (hasVue && !hasEl && !hasUni) message = "用了 Vue 但没有 Element Plus。桌面端组件库应为 Element Plus（客户门户 el-table-v2），小程序用 uni-ui";
+  else if (hasVue && !hasEl && !hasZtocc && !hasUni) message = "用了 Vue 但没有 Element Plus 或 @zto/ztocc-ui。桌面端新页面用 @zto/ztocc-ui（Z 前缀组件，Element Plus 可共存），小程序用 uni-ui";
   if (!message) return null;
   return {
     file: outPath(pages[0] || vues[0] || jsxs[0] || files[0]),
@@ -368,10 +370,57 @@ function foreignFindings(file, text) {
         rule: "foreign-ui-lib",
         level: "⚠️",
         title: "依赖了非 ZTOCC 组件库",
-        message: `依赖了 ${name}：ZTOCC 桌面端只用 Element Plus（鲸天 / 官网）或 el-table-v2（客户门户），小程序只用 uni-ui；确认后换成本端组件`,
+        message: `依赖了 ${name}：ZTOCC 桌面端新页面用 @zto/ztocc-ui（Z 前缀组件，Element Plus 可共存）或存量 el-table-v2（客户门户），小程序只用 uni-ui；确认后换成本端组件`,
         snippet: lines[at].trim().slice(0, 140),
       });
     }
+  }
+  return out;
+}
+
+/** @zto/ztocc-ui 接入：包名作用域、插件注册、基础样式。每次扫描最多三条。 */
+function ztoccUiFinding(deps, files, texts, pkgPath) {
+  const list = [...texts.values()];
+  const usesZ = list.some((t) => /<z-[a-z]|<Z[A-Z]/.test(t));
+  const unscoped = deps.has("ztocc-ui") || list.some((t) => /["']ztocc-ui(?:\/|["'])/.test(t));
+  const scoped = deps.has("@zto/ztocc-ui") || list.some((t) => /["']@zto\/ztocc-ui(?:\/|["'])/.test(t));
+  const file = outPath(pkgPath || files[0] || "");
+  const out = [];
+  if (unscoped) {
+    out.push({
+      file,
+      line: 1,
+      rule: "ztocc-ui-scope",
+      level: "🚫",
+      title: "组件库包名缺少 @zto 作用域",
+      message: "包名必须是 @zto/ztocc-ui，写成 ztocc-ui 会 404；图标入口是 @zto/ztocc-ui/icons（组件库接入规范 §1 / §4.3）",
+      snippet: "",
+    });
+  }
+  if (!scoped || !usesZ) return out;
+  const hasPlugin = list.some((t) => /\.use\(\s*(?:ZtoccUi|zui)\s*\)/.test(t));
+  const hasStyle = list.some((t) => /(?:@zto\/ztocc-ui|zui)\/dist\/style\.css/.test(t));
+  if (!hasPlugin) {
+    out.push({
+      file,
+      line: 1,
+      rule: "ztocc-ui-plugin",
+      level: "🚫",
+      title: "Z 组件未注册插件",
+      message: "用了 Z 前缀组件但没有 app.use(ZtoccUi)；入口要在 app.mount() 前注册，微前端每个 createApp 实例都要注册（组件库接入规范 §3.3 / §6.4）",
+      snippet: "",
+    });
+  }
+  if (!hasStyle) {
+    out.push({
+      file,
+      line: 1,
+      rule: "ztocc-ui-style",
+      level: "🚫",
+      title: "缺少组件库基础样式",
+      message: "用了 Z 前缀组件但没有全局引入 @zto/ztocc-ui/dist/style.css；只注册插件不会加载组件 CSS（组件库接入规范 §3.4 / §7）",
+      snippet: "",
+    });
   }
   return out;
 }
@@ -595,6 +644,9 @@ if (near && !scannedPkgs.has(resolve(near.path))) {
 // 技术栈只看依赖与页面文件，一次扫描最多一条
 const stack = stackFinding(near ? near.deps : new Set(), files.filter((f) => !isPkgJson(f)), texts);
 if (stack) findings.push(stack);
+
+// @zto/ztocc-ui 接入：作用域、插件注册、基础样式
+findings.push(...ztoccUiFinding(near ? near.deps : new Set(), files.filter((f) => !isPkgJson(f)), texts, near?.path));
 
 /* ── 汇总与封顶 ─────────────────────────────────────────────────── */
 
