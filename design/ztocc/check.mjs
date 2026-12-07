@@ -381,7 +381,7 @@ function foreignFindings(file, text) {
 /** @zto/ztocc-ui 接入：包名作用域、插件注册、基础样式。每次扫描最多三条。 */
 function ztoccUiFinding(deps, files, texts, pkgPath) {
   const list = [...texts.values()];
-  const usesZ = list.some((t) => /<z-[a-z]|<Z[A-Z]/.test(t));
+  const usesZ = list.some((t) => /<z-[a-z]|<Z(?:Button|Input|Tag|Table|Pagination|Dialog|Form|tableColumn|headerSearch|modelForm)\b/.test(t));
   const unscoped = deps.has("ztocc-ui") || list.some((t) => /["']ztocc-ui(?:\/|["'])/.test(t));
   const scoped = deps.has("@zto/ztocc-ui") || list.some((t) => /["']@zto\/ztocc-ui(?:\/|["'])/.test(t));
   const file = outPath(pkgPath || files[0] || "");
